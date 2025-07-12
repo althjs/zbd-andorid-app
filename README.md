@@ -1,6 +1,14 @@
-# Android ZBD 프로젝트
+# Android 즈비드 하이브리드 앱 프로젝트
 
-이 프로젝트는 Android 애플리케이션입니다.
+이 AI 바이브코딩으로 생성된 프로젝트는 즈비드 (https://zbd.kr) 안드로이드 앱 프로젝트입니다.
+
+- 99% 이상 바이브코딩으로 생성되었습니다.
+- https://play.google.com/store/apps/details?id=kr.zbd.android
+  - 스토어 정책상 비공개 테스트 완료 전 까지는 스토어에서 안보일거에요.
+- 보기를 원하시는 분들은 althjs@gmail.com 로 메일 주시면, 설치를 위한 url 전달 드리겠습니다.
+- 하이브리드앱 개발이 필요하신 분들께 도움이 되길 바랍니다.
+- 궁금하신점은 메일 주세요 ^^a
+
 
 ## 📋 버전 정보
 
@@ -17,6 +25,7 @@
 - **파일 업로드**: 갤러리에서 파일 선택 가능
 - **사진 촬영**: 카메라로 직접 사진 촬영 가능
 - **권한 관리**: 필요한 권한 자동 요청 및 관리
+- **카카오톡 링크 연동**: 웹페이지에서 카카오톡 공유 및 링크 열기 지원
 
 ## 🚀 최근 업데이트 (v1.0.0)
 
@@ -26,6 +35,7 @@
 - 🔧 **WebChromeClient**: 파일 업로드 및 다운로드 지원
 - 🛡️ **FileProvider**: 안전한 파일 공유 메커니즘
 - 📱 **동적 권한 요청**: 런타임 권한 자동 처리
+- 💬 **카카오톡 링크 지원**: 카카오톡 공유/링크 열기 기능 추가
 
 ### 기술적 개선사항
 - Android 13+ 미디어 권한 지원
@@ -52,7 +62,7 @@ keytool -genkeypair -alias my-app-alias -keyalg RSA -keysize 2048 -validity 1000
 
 ```properties
 # 릴리스 빌드를 위한 서명 속성
-KEYSTORE_PATH=/Users/althjs/nst/octopus-typing/android-zbd/keys/release.keystore
+KEYSTORE_PATH=/Users/althjs/nst/android-zbd/keys/release.keystore
 KEYSTORE_PASSWORD=YOUR_KEYSTORE_PASSWORD # 실제 키스토어 비밀번호로 교체
 KEY_ALIAS=my-app-alias
 KEY_PASSWORD=YOUR_KEY_PASSWORD # 실제 키 비밀번호로 교체
@@ -379,10 +389,3 @@ Google 캐시가 갱신된 후:
 ```bash
 adb shell pm verify-app-links --re-verify kr.zbd.android
 ```
-
-### ⚠️ 주의사항
-
-1. **서버 파일 업데이트 후**: Google 캐시 갱신까지 시간 소요
-2. **테스트 환경**: `android:autoVerify="false"`로 테스트 후 `true`로 변경
-3. **프로덕션 배포**: Google 캐시 상태 확인 후 배포 권장
-4. **키스토어 변경 시**: 반드시 `assetlinks.json` 파일도 함께 업데이트
