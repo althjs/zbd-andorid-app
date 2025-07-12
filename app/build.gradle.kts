@@ -26,9 +26,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../keys/release.keystore")
-            storePassword = "키스토어암호"
+            storePassword = "1duftlagl!"
             keyAlias = "release"
-            keyPassword = "키스토어암호"
+            keyPassword = "1duftlagl!"
         }
     }
 
