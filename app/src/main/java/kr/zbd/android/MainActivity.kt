@@ -268,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                 // 웹뷰 로딩 완료 후 렌더링 완료까지 200ms 딜레이 (더 빠른 스플래시 해제)
                 view?.postDelayed({
                     isWebViewReady = true
-                }, 200)
+                }, 500)
                 
                 // JavaScript를 통해 Pull to Refresh 상태 감지 개선
                 view?.evaluateJavascript("""
