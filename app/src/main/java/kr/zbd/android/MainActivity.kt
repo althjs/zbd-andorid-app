@@ -455,6 +455,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+        
+        // WebView 디버깅 활성화 (항상)
+        WebView.setWebContentsDebuggingEnabled(true)
     }
 
     override fun onNewIntent(intent: Intent?) {
