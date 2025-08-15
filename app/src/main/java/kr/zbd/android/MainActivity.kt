@@ -121,18 +121,25 @@ class MainActivity : AppCompatActivity() {
         
         // 다운로드 리스너 추가
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+            Log.d("DownloadListener", "onDownloadStart triggered for URL: $url")
+            if (url.startsWith("blob:")) {
+                // blob URL은 DownloadManager가 처리할 수 없으므로 무시합니다.
+                // 이 경우는 WebAppInterface를 통해 처리되어야 합니다.
+                Log.d("DownloadListener", "Blob URL detected and ignored.")
+                return@setDownloadListener
+            }
             val request = DownloadManager.Request(Uri.parse(url))
             request.setMimeType(mimetype)
-            
+
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
             request.allowScanningByMediaScanner()
             request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE)
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            
+
             val downloadManager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             downloadManager.enqueue(request)
-            
+
             Toast.makeText(this, "다운로드를 시작합니다: $fileName", Toast.LENGTH_SHORT).show()
         }
 
@@ -698,6 +705,55 @@ class MainActivity : AppCompatActivity() {
         fun showImageViewer(imageUrl: String) {
             runOnUiThread {
                 showImageViewer(imageUrl)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun saveImageFromBase64(base64Data: String, fileName: String) {
+            Log.d("WebAppInterface", "saveImageFromBase64 called with fileName: $fileName")
+            // This function is called on a background thread. Keep file I/O here.
+            try {
+                val mimeType = "image/webp"
+                val pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1)
+                val decodedBytes = android.util.Base64.decode(pureBase64, android.util.Base64.DEFAULT)
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
+
+                val resolver = contentResolver
+                val contentValues = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                        put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                }
+
+                val collection = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                } else {
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                }
+                val uri = resolver.insert(collection, contentValues)
+
+                uri?.let {
+                    resolver.openOutputStream(it).use { outputStream ->
+                        if (!bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP, 90, outputStream!!)) {
+                            throw IOException("Failed to save bitmap.")
+                        }
+                    }
+                    // Show toast on the UI thread
+                    runOnUiThread {
+                        Log.d("WebAppInterface", "Image saved successfully to Downloads.")
+                        Toast.makeText(this@MainActivity, "이미지가 다운로드 폴더에 저장되었습니다.", Toast.LENGTH_SHORT).show()
+                    }
+                } ?: throw IOException("Failed to create new MediaStore record.")
+
+            } catch (e: Exception) {
+                Log.e("WebAppInterface", "Failed to save image", e)
+                e.printStackTrace()
+                // Show toast on the UI thread
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "이미지 저장에 실패했습니다.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
