@@ -389,3 +389,22 @@ Google 캐시가 갱신된 후:
 ```bash
 adb shell pm verify-app-links --re-verify kr.zbd.android
 ```
+
+## 히스토리 (v1.0.13)
+
+### 주요 변경 사항 (2025-08-15)
+
+- **웹페이지 스크린샷 다운로드 기능 추가**
+  - 웹페이지의 특정 영역을 `html2canvas`를 사용하여 캡처하고, 그 결과물을 이미지 파일로 기기에 저장하는 기능을 구현했습니다.
+  - **구현 방식**:
+    1.  **Javascript Interface**: `MainActivity.kt`에 `WebAppInterface`를 추가하여 `saveImageFromBase64` 메소드를 구현했습니다. 이 메소드는 웹으로부터 Base64로 인코딩된 이미지 데이터를 수신합니다.
+    2.  **데이터 전달**: 웹의 자바스크립트는 캡처된 캔버스(canvas)를 Base64 문자열로 변환한 뒤, `window.Android.saveImageFromBase64(...)`를 호출하여 안드로이드 네이티브 코드로 데이터를 전달합니다.
+    3.  **파일 저장**: 안드로이드 코드는 전달받은 Base64 데이터를 디코딩하여 비트맵 이미지로 변환하고, `MediaStore` API를 통해 사용자의 **다운로드(Downloads) 폴더**에 저장합니다.
+  - **관련 파일**:
+    - `app/src/main/java/kr/zbd/android/MainActivity.kt`: 네이티브 저장 로직 구현
+
+- **버그 수정 및 안정성 개선**
+  - **다운로드 시 앱 충돌 문제 해결**:
+    - **ANR (Application Not Responding) 해결**: 이미지 저장과 같은 무거운 작업을 UI 스레드에서 처리하여 발생하던 앱 멈춤(ANR) 현상을, 해당 작업을 백그라운드 스레드에서 처리하도록 수정하여 해결했습니다.
+    - **`blob:` URL 처리 오류 해결**: 기존 `DownloadListener`가 `blob:` URL을 처리하려다 발생하는 충돌을, 해당 URL을 무시하도록 수정하여 근본적인 원인을 제거했습니다.
+  - **저장 위치 변경**: 스크린샷 이미지의 저장 위치를 갤러리(Pictures)에서 사용자의 요청에 따라 다운로드(Downloads) 폴더로 변경했습니다.
