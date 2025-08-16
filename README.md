@@ -12,29 +12,7 @@
 
 ## 📋 버전 정보
 
-### v1.0.14 (2025-08-16)
-- **상태바(Status Bar) 색상 및 레이아웃 개선**
-  - 최신 Android 단말(API 30 이상)에서 상태바 색상이 흰색으로 표시되고 웹뷰와 겹치는 문제 해결.
-  - 상태바 배경색을 메인 테마색(`@color/splash_background`)으로 일관되게 적용.
-  - 웹뷰 콘텐츠가 상태바와 겹치지 않고 올바르게 배치되도록 레이아웃 조정.
-  - **구현 방식**:
-    1.  **`themes.xml`**: 상태바를 투명하게 설정하고(`@android:color/transparent`), `android:windowTranslucentStatus`를 `true`로 설정하여 시스템이 상태바 영역을 투명하게 처리하도록 지시.
-    2.  **`activity_main.xml`**: 상태바 높이만큼의 `View`를 추가하여 상태바 배경 역할을 하도록 하고, 웹뷰가 이 `View` 아래에 위치하도록 제약 조건 설정.
-    3.  **`MainActivity.kt`**:
-        *   `WindowCompat.setDecorFitsSystemWindows(window, false)`를 호출하여 앱이 전체 화면을 사용하도록 설정.
-        *   `ViewCompat.setOnApplyWindowInsetsListener`를 사용하여 상태바의 실제 높이를 가져와 `activity_main.xml`에 추가한 `View`의 높이로 동적으로 설정.
-        *   상태바 아이콘 색상(`isAppearanceLightStatusBars`)을 `false`로 설정하여 어두운 배경에 밝은 아이콘이 표시되도록 함.
-  - **관련 파일**:
-    - `app/src/main/res/values/themes.xml`
-    - `app/src/main/res/values-night/themes.xml`
-    - `app/src/main/res/layout/activity_main.xml`
-    - `app/src/main/java/kr/zbd/android/MainActivity.kt`
-
-### v1.0.0 (2025-07-04)
-- 첫 번째 공식 릴리즈
-- 기본 웹뷰 기능 및 앱 링크 지원
-- 파일 업로드 및 사진 촬영 기능 추가
-- Google OAuth 연동 지원
+버전 정보는 하단의 "## 버전 히스토리" 섹션을 참고하세요.
 
 ## 🔧 주요 기능
 
@@ -45,20 +23,7 @@
 - **권한 관리**: 필요한 권한 자동 요청 및 관리
 - **카카오톡 링크 연동**: 웹페이지에서 카카오톡 공유 및 링크 열기 지원
 
-## 🚀 최근 업데이트 (v1.0.0)
 
-### 추가된 기능
-- 📷 **카메라 권한 추가**: 웹페이지에서 사진 촬영 가능
-- 📁 **파일 액세스 권한**: 갤러리 및 파일 시스템 접근 가능
-- 🔧 **WebChromeClient**: 파일 업로드 및 다운로드 지원
-- 🛡️ **FileProvider**: 안전한 파일 공유 메커니즘
-- 📱 **동적 권한 요청**: 런타임 권한 자동 처리
-- 💬 **카카오톡 링크 지원**: 카카오톡 공유/링크 열기 기능 추가
-
-### 기술적 개선사항
-- Android 13+ 미디어 권한 지원
-- 하위 버전 호환성 보장
-- 사용자 경험 개선된 파일 선택 인터페이스
 
 ## 프로덕션 서명 키 설정
 
@@ -408,10 +373,28 @@ Google 캐시가 갱신된 후:
 adb shell pm verify-app-links --re-verify kr.zbd.android
 ```
 
-## 히스토리 (v1.0.13)
 
-### 주요 변경 사항 (2025-08-15)
+## 버전 히스토리
 
+### v1.0.14 (2025-08-16)
+- **상태바(Status Bar) 색상 및 레이아웃 개선**
+  - 최신 Android 단말(API 30 이상)에서 상태바 색상이 흰색으로 표시되고 웹뷰와 겹치는 문제 해결.
+  - 상태바 배경색을 메인 테마색(`@color/splash_background`)으로 일관되게 적용.
+  - 웹뷰 콘텐츠가 상태바와 겹치지 않고 올바르게 배치되도록 레이아웃 조정.
+  - **구현 방식**:
+    1.  **`themes.xml`**: 상태바를 투명하게 설정하고(`@android:color/transparent`), `android:windowTranslucentStatus`를 `true`로 설정하여 시스템이 상태바 영역을 투명하게 처리하도록 지시.
+    2.  **`activity_main.xml`**: 상태바 높이만큼의 `View`를 추가하여 상태바 배경 역할을 하도록 하고, 웹뷰가 이 `View` 아래에 위치하도록 제약 조건 설정.
+    3.  **`MainActivity.kt`**:
+        *   `WindowCompat.setDecorFitsSystemWindows(window, false)`를 호출하여 앱이 전체 화면을 사용하도록 설정.
+        *   `ViewCompat.setOnApplyWindowInsetsListener`를 사용하여 상태바의 실제 높이를 가져와 `activity_main.xml`에 추가한 `View`의 높이로 동적으로 설정.
+        *   상태바 아이콘 색상(`isAppearanceLightStatusBars`)을 `false`로 설정하여 어두운 배경에 밝은 아이콘이 표시되도록 함.
+  - **관련 파일**:
+    - `app/src/main/res/values/themes.xml`
+    - `app/src/main/res/values-night/themes.xml`
+    - `app/src/main/res/layout/activity_main.xml`
+    - `app/src/main/java/kr/zbd/android/MainActivity.kt`
+
+### v1.0.13 (2025-08-15)
 - **웹페이지 스크린샷 다운로드 기능 추가**
   - 웹페이지의 특정 영역을 `html2canvas`를 사용하여 캡처하고, 그 결과물을 이미지 파일로 기기에 저장하는 기능을 구현했습니다.
   - **구현 방식**:
@@ -426,3 +409,9 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
     - **ANR (Application Not Responding) 해결**: 이미지 저장과 같은 무거운 작업을 UI 스레드에서 처리하여 발생하던 앱 멈춤(ANR) 현상을, 해당 작업을 백그라운드 스레드에서 처리하도록 수정하여 해결했습니다.
     - **`blob:` URL 처리 오류 해결**: 기존 `DownloadListener`가 `blob:` URL을 처리하려다 발생하는 충돌을, 해당 URL을 무시하도록 수정하여 근본적인 원인을 제거했습니다.
   - **저장 위치 변경**: 스크린샷 이미지의 저장 위치를 갤러리(Pictures)에서 사용자의 요청에 따라 다운로드(Downloads) 폴더로 변경했습니다.
+
+### v1.0.0 (2025-07-04)
+- 첫 번째 공식 릴리즈
+- 기본 웹뷰 기능 및 앱 링크 지원
+- 파일 업로드 및 사진 촬영 기능 추가
+- Google OAuth 연동 지원
