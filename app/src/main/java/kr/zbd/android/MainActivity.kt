@@ -15,6 +15,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -33,6 +34,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -71,12 +75,33 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Install splash screen and keep it visible until webview is ready
         splashScreen = installSplashScreen()
-        
-        // Keep splash screen visible until webview is ready
         splashScreen?.setKeepOnScreenCondition { !isWebViewReady }
         
         super.onCreate(savedInstanceState)
+
+        // Allow drawing behind the system bars
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+
         binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        // Set status bar icon colors to light
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+
+        // Apply insets to adjust layout for system bars
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { view, windowInsets ->
+            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // Set the height of the statusBarBackground view to match the status bar height
+            val params = binding.statusBarBackground.layoutParams
+            params.height = insets.top
+            binding.statusBarBackground.layoutParams = params
+
+            // Apply padding to the main content (swipeRefreshLayout) to avoid overlap with navigation bar
+            // No need to apply top padding here as statusBarBackground handles it
+            binding.swipeRefreshLayout.setPadding(insets.left, 0, insets.right, insets.bottom)
+
+            WindowInsetsCompat.CONSUMED
+        }
         setContentView(binding.root)
 
         webView = binding.webView

@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 안드로이드 12+ 스플래시 스크린 추가 설정 -->
-    <style name="Theme.ZBD.SplashScreen.Enhanced" parent="Theme.SplashScreen">
+    <style name="Theme.ZBD.SplashScreen.Enhanced" parent="Theme.ZBD">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_vector</item>
         <item name="windowSplashScreenAnimationDuration">300</item>
         <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.ZBD</item>
+        <!-- 안드로이드 12+에서도 상태바 색상 설정 -->
+        <item name="android:statusBarColor">@color/splash_background</item>
+        <item name="android:navigationBarColor">@color/splash_background</item>
     </style>
 </resources>
