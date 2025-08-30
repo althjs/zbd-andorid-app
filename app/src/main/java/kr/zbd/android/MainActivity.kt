@@ -5,10 +5,13 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,11 +19,11 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import android.view.View
-import android.view.WindowManager
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -47,28 +50,36 @@ import kr.zbd.android.databinding.ActivityMainBinding
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
+    // ViewBinding 객체. 레이아웃의 뷰에 접근할 때 사용
     private lateinit var binding: ActivityMainBinding
+    // 웹페이지를 표시하는 WebView
     private lateinit var webView: WebView
+    // 당겨서 새로고침(Pull to Refresh) 기능을 위한 레이아웃
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
+    // 파일 업로드 콜백 (웹에서 파일 업로드 시 사용)
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    // 카메라로 촬영한 사진의 임시 경로
     private var cameraPhotoPath: String? = null
-    
-    // 이미지 뷰어 관련 변수들
+
+    // 이미지 뷰어 관련 변수들 (이미지 전체보기 등)
     private var imageViewerContainer: ConstraintLayout? = null
     private var photoView: PhotoView? = null
     private var isImageViewerActive = false
-    
-    // 스플래시 화면 관련 변수들
+
+    // 스플래시 화면 관련 변수들 (앱 실행 시 로딩 화면)
     private var splashScreen: androidx.core.splashscreen.SplashScreen? = null
     private var isWebViewReady = false
+
+    // 오프라인 처리 관련 변수들 (네트워크 연결 상태 관리)
+    private var isOffline = false
+    private lateinit var connectivityManager: ConnectivityManager
+    private lateinit var networkCallback: ConnectivityManager.NetworkCallback
 
     companion object {
         private const val CAMERA_PERMISSION_REQUEST_CODE = 100
@@ -77,19 +88,18 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Install splash screen and keep it visible until webview is ready
+        // 스플래시 화면 설치 및 WebView 준비 전까지 유지
         splashScreen = installSplashScreen()
-        splashScreen?.setKeepOnScreenCondition { !isWebViewReady }
-        
+        splashScreen?.setKeepOnScreenCondition { !isWebViewReady && !isOffline }
+
         super.onCreate(savedInstanceState)
 
-        // Android 15 edge-to-edge 최적화
+        // Android 15 이상에서 엣지-투-엣지 레이아웃 적용
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            // Android 15+에서는 최신 enableEdgeToEdge() 함수 사용
             try {
                 enableEdgeToEdge()
             } catch (e: Exception) {
-                // enableEdgeToEdge 실패 시 fallback
+                // 실패 시 기존 방식으로 대체
                 Log.w("MainActivity", "enableEdgeToEdge failed, using fallback", e)
                 WindowCompat.setDecorFitsSystemWindows(window, false)
             }
@@ -98,60 +108,57 @@ class MainActivity : AppCompatActivity() {
             WindowCompat.setDecorFitsSystemWindows(window, false)
         }
 
+        // ViewBinding 초기화 및 레이아웃 설정
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // Set status bar icon colors to light
+        // 상태바 아이콘 색상 설정 (밝은 색)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
-        
-        // Android 15+ 네비게이션 바 아이콘 색상 설정 (deprecated API 사용 안함)
+
+        // Android 15+ 네비게이션 바 아이콘 색상 설정
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = false
         }
 
-        // Apply insets to adjust layout for system bars
+        // 시스템 바, 키보드, 디스플레이 컷아웃 등 인셋 적용
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { view, windowInsets ->
             val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
             val displayCutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val mandatorySystemGesturesInsets = windowInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
-            
+
             Log.d("MainActivity", "WindowInsets - systemBars: $systemBarsInsets, ime: $imeInsets, cutout: $displayCutoutInsets")
-            
-            // Set the height of the statusBarBackground view to match the status bar height
-            // 디스플레이 컷아웃과 시스템 바 중 더 큰 값 사용
+
+            // 상태바 높이만큼 배경 뷰 높이 조정
             val statusBarHeight = maxOf(systemBarsInsets.top, displayCutoutInsets.top)
             val params = binding.statusBarBackground.layoutParams
             params.height = statusBarHeight
             binding.statusBarBackground.layoutParams = params
 
-            // 키보드 높이 계산
+            // 키보드 높이 및 표시 여부 계산
             val keyboardHeight = imeInsets.bottom
             val isKeyboardVisible = keyboardHeight > 0
-            
-            // Apply padding to the main content (swipeRefreshLayout) to avoid overlap with navigation bar
-            // 좌우 패딩은 디스플레이 컷아웃, 시스템 제스처, 시스템 바를 모두 고려
+
+            // 좌우/하단 패딩 계산 (디스플레이 컷아웃, 시스템 제스처, 시스템 바 고려)
             val leftPadding = maxOf(
-                systemBarsInsets.left, 
+                systemBarsInsets.left,
                 displayCutoutInsets.left,
                 mandatorySystemGesturesInsets.left
             )
             val rightPadding = maxOf(
-                systemBarsInsets.right, 
+                systemBarsInsets.right,
                 displayCutoutInsets.right,
                 mandatorySystemGesturesInsets.right
             )
-            
-            // 키보드가 올라온 경우 키보드 높이만큼, 아닌 경우 네비게이션 바 높이만큼 패딩 적용
             val bottomPadding = if (isKeyboardVisible) {
                 keyboardHeight
             } else {
                 maxOf(systemBarsInsets.bottom, mandatorySystemGesturesInsets.bottom)
             }
-            
+
             binding.swipeRefreshLayout.setPadding(leftPadding, 0, rightPadding, bottomPadding)
-            
-            // 웹뷰에 insets 정보와 키보드 상태 알림
+
+            // 웹뷰에 인셋 및 키보드 상태를 JS로 전달
             val insetsInfo = """
                 {
                     "systemBars": {"left": ${systemBarsInsets.left}, "top": ${systemBarsInsets.top}, "right": ${systemBarsInsets.right}, "bottom": ${systemBarsInsets.bottom}},
@@ -160,7 +167,7 @@ class MainActivity : AppCompatActivity() {
                     "safePadding": {"left": $leftPadding, "top": $statusBarHeight, "right": $rightPadding, "bottom": $bottomPadding}
                 }
             """.trimIndent()
-            
+
             webView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('windowInsetsChanged', { detail: $insetsInfo }));",
                 null
@@ -169,6 +176,7 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
+        // WebView, SwipeRefreshLayout 뷰 객체 할당
         webView = binding.webView
         swipeRefreshLayout = binding.swipeRefreshLayout
         
@@ -182,8 +190,12 @@ class MainActivity : AppCompatActivity() {
         
         // Pull to Refresh 설정
         swipeRefreshLayout.setOnRefreshListener {
-            // 새로고침 전에 User Agent 강제 재설정
-            webView.reload()
+            if (isNetworkAvailable()) {
+                webView.reload()
+            } else {
+                Toast.makeText(this, "인터넷 연결을 확인해주세요.", Toast.LENGTH_SHORT).show()
+                swipeRefreshLayout.isRefreshing = false
+            }
         }
         
         // WebView가 최상단에 있을 때만 Pull to Refresh 활성화
@@ -194,10 +206,7 @@ class MainActivity : AppCompatActivity() {
         // Enable JavaScript and other settings
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
-
-        /** 로컬스토리지 관련 */
         webView.settings.databaseEnabled = true
-
         webView.settings.javaScriptCanOpenWindowsAutomatically = true
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
@@ -225,8 +234,6 @@ class MainActivity : AppCompatActivity() {
         webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
             Log.d("DownloadListener", "onDownloadStart triggered for URL: $url")
             if (url.startsWith("blob:")) {
-                // blob URL은 DownloadManager가 처리할 수 없으므로 무시합니다.
-                // 이 경우는 WebAppInterface를 통해 처리되어야 합니다.
                 Log.d("DownloadListener", "Blob URL detected and ignored.")
                 return@setDownloadListener
             }
@@ -265,17 +272,14 @@ class MainActivity : AppCompatActivity() {
                 val acceptTypes = fileChooserParams?.acceptTypes
                 Log.d("MainActivity", "Accept types: ${acceptTypes?.joinToString(", ")}")
                 
-                // 웹과 동일한 UX를 위해 항상 카메라 옵션 표시
                 val showCameraOption = true
 
-                // Check camera permission
                 if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                     Log.d("MainActivity", "Requesting camera permission")
                     ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_REQUEST_CODE)
                     return true
                 }
 
-                // Check storage permission for Android 13+
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                     if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
                         Log.d("MainActivity", "Requesting media permission (Android 13+)")
@@ -296,32 +300,51 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Set a custom WebViewClient to handle URL loading
+        // Set a custom WebViewClient to handle URL loading and errors
         webView.webViewClient = object : WebViewClient() {
+
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                val url = request?.url?.toString() ?: ""
+                // Don't show offline UI for OAuth callbacks, let the web page handle it.
+                if (url.contains("/service/auth/")) {
+                    return
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request?.isForMainFrame == true) {
+                    val errorCode = error?.errorCode ?: 0
+                    if (errorCode == ERROR_HOST_LOOKUP || errorCode == ERROR_CONNECT || errorCode == ERROR_TIMEOUT || errorCode == ERROR_IO || errorCode == ERROR_UNKNOWN) {
+                        showOfflineUI()
+                        view?.loadData("<html></html>", "text/html", "UTF-8")
+                    }
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
+                super.onReceivedError(view, errorCode, description, failingUrl)
+                val url = failingUrl ?: ""
+                // Don't show offline UI for OAuth callbacks, let the web page handle it.
+                if (url.contains("/service/auth/")) {
+                    return
+                }
+
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                    if (errorCode == ERROR_HOST_LOOKUP || errorCode == ERROR_CONNECT || errorCode == ERROR_TIMEOUT || errorCode == ERROR_IO || errorCode == ERROR_UNKNOWN) {
+                        showOfflineUI()
+                        view?.loadData("<html></html>", "text/html", "UTF-8")
+                    }
+                }
+            }
             
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
 
-                // 구글 로그인 URL인지 확인하고 Custom Tabs로 열기
-                if (isGoogleAuthUrl(url)) {
+                if (isGoogleAuthUrl(url) || isKakaoAuthUrl(url) || isNaverAuthUrl(url)) {
                     openWithCustomTabs(url)
                     return true
                 }
 
-                // 카카오 인증 URL도 Custom Tabs로 열기
-                if (isKakaoAuthUrl(url)) {
-                    // Log.d("MainActivity", "카카오 인증 URL: $url")
-                    openWithCustomTabs(url)
-                    return true
-                }
-
-                // 네이버 인증 URL도 Custom Tabs로 열기
-                if (isNaverAuthUrl(url)) {
-                    openWithCustomTabs(url)
-                    return true
-                }
-
-                // 이미지 파일인지 확인
                 if (isImageUrl(url)) {
                     showImageViewer(url)
                     return true
@@ -341,27 +364,11 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url == null) return false
 
-                // 구글 로그인 URL인지 확인하고 Custom Tabs로 열기
-                if (isGoogleAuthUrl(url)) {
+                if (isGoogleAuthUrl(url) || isKakaoAuthUrl(url) || isNaverAuthUrl(url)) {
                     openWithCustomTabs(url)
                     return true
                 }
 
-                // 카카오 인증 URL도 Custom Tabs로 열기
-                if (isKakaoAuthUrl(url)) {
-                    Log.d("MainActivity", "카카오 인증 URL: $url")
-                    openWithCustomTabs(url)
-                    return true
-                }
-
-                // 네이버 인증 URL도 Custom Tabs로 열기
-                if (isNaverAuthUrl(url)) {
-                    Log.d("MainActivity", "네이버 인증 URL: $url")
-                    openWithCustomTabs(url)
-                    return true
-                }
-
-                // 이미지 파일인지 확인
                 if (isImageUrl(url)) {
                     showImageViewer(url)
                     return true
@@ -380,8 +387,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 swipeRefreshLayout.isRefreshing = true
-                // 웹뷰 로딩 시작 - 아직 준비되지 않음
                 isWebViewReady = false
+                showOnlineUI() // Hide offline screen when a new page starts loading
             }
             
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -553,7 +560,6 @@ class MainActivity : AppCompatActivity() {
 
         // Load the initial URL if not from a deep link
         if (intent?.data == null) {
-            // 최종 User-Agent 확인 및 강제 설정
             webView.loadUrl("https://zbd.kr/")
         }
         
@@ -564,15 +570,17 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    // 1. 이미지 뷰어가 활성화된 경우 - 이미지 뷰어만 닫기
                     isImageViewerActive -> {
                         hideImageViewer()
                     }
-                    // 2. WebView에서 뒤로 갈 수 있는 경우 - WebView 뒤로가기
                     webView.canGoBack() -> {
-                        webView.goBack()
+                        if (isNetworkAvailable()) {
+                            webView.goBack()
+                        } else {
+                            // 오프라인 상태에서는 웹 기록 뒤로가기 대신 오프라인 UI 표시
+                            showOfflineUI()
+                        }
                     }
-                    // 3. 더 이상 뒤로 갈 곳이 없는 경우 - 앱 종료 확인
                     else -> {
                         showExitConfirmDialog()
                     }
@@ -582,6 +590,64 @@ class MainActivity : AppCompatActivity() {
         
         // WebView 디버깅 활성화 (항상)
         WebView.setWebContentsDebuggingEnabled(true)
+
+        // Setup connectivity monitor
+        setupConnectivityMonitor()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Unregister the network callback to prevent memory leaks
+        if (::connectivityManager.isInitialized && ::networkCallback.isInitialized) {
+            connectivityManager.unregisterNetworkCallback(networkCallback)
+        }
+    }
+
+    private fun setupConnectivityMonitor() {
+        connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        networkCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                super.onAvailable(network)
+                if (isOffline) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            Log.d("MainActivity", "Network available, reloading WebView.")
+                            showOnlineUI()
+                            webView.reload()
+                        }
+                    }
+                }
+            }
+        }
+
+        val networkRequest = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        connectivityManager.registerNetworkCallback(networkRequest, networkCallback)
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        if (!::connectivityManager.isInitialized) return false
+        val capabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+        return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    private fun showOfflineUI() {
+        if (!isOffline) {
+            isOffline = true
+            binding.swipeRefreshLayout.visibility = View.GONE
+            binding.offlineUiContainer.visibility = View.VISIBLE
+            Log.d("MainActivity", "Showing offline UI.")
+        }
+    }
+
+    private fun showOnlineUI() {
+        if (isOffline) {
+            isOffline = false
+            binding.swipeRefreshLayout.visibility = View.VISIBLE
+            binding.offlineUiContainer.visibility = View.GONE
+            Log.d("MainActivity", "Showing online UI.")
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -596,10 +662,8 @@ class MainActivity : AppCompatActivity() {
         
         if (appLinkData != null) {
             Log.d("MainActivity", "Processing deep link: $appLinkData")
-            // This is a deep link, load the URL in the WebView
             var url = appLinkData.toString().replace("kr.zbd.android://", "https://")
             
-            // OAuth 콜백 URL에 app=1 파라미터 추가
             if (url.contains("/service/auth/")) {
                 url += if (url.contains("?")) "&app=1" else "?app=1"
                 Log.d("MainActivity", "Added app=1 parameter to OAuth callback URL")
@@ -611,6 +675,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
+    // ... (The rest of the file is the same as before)
     // 구글 인증 URL 확인
     private fun isGoogleAuthUrl(url: String): Boolean {
         return url.contains("accounts.google.com") ||
@@ -753,18 +818,15 @@ class MainActivity : AppCompatActivity() {
         
         val results = mutableListOf<Uri>()
         
-        // Handle selected files from gallery/file picker first (갤러리나 파일 선택기에서 선택한 파일 우선)
         if (result.resultCode == Activity.RESULT_OK || result.data != null) {
             result.data?.let { data ->
                 Log.d("MainActivity", "Result data available")
                 
-                // Single file selection
                 data.data?.let { uri ->
                     results.add(uri)
                     Log.d("MainActivity", "Single file added: $uri")
                 }
                 
-                // Multiple file selection
                 data.clipData?.let { clipData ->
                     Log.d("MainActivity", "Multiple files selected: ${clipData.itemCount}")
                     for (i in 0 until clipData.itemCount) {
@@ -776,7 +838,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         
-        // Handle camera photo only if no other files were selected (다른 파일이 선택되지 않은 경우에만 카메라 사진 추가)
         if (results.isEmpty() && cameraPhotoPath != null) {
             val file = File(cameraPhotoPath!!)
             if (file.exists()) {
@@ -785,7 +846,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         
-        // Clean up camera photo path
         cameraPhotoPath = null
         
         Log.d("MainActivity", "Total files selected: ${results.size}")
@@ -805,7 +865,6 @@ class MainActivity : AppCompatActivity() {
         when (requestCode) {
             CAMERA_PERMISSION_REQUEST_CODE, STORAGE_PERMISSION_REQUEST_CODE -> {
                 if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    // 웹과 동일한 UX를 위해 항상 카메라 옵션 표시
                     startFileChooser(true)
                 } else {
                     fileUploadCallback?.onReceiveValue(null)
@@ -815,7 +874,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
     
-    // JavaScript 인터페이스 클래스 - 웹페이지 캡처 기능
     inner class WebAppInterface {
         @android.webkit.JavascriptInterface
         fun captureWebPage() {
@@ -841,7 +899,6 @@ class MainActivity : AppCompatActivity() {
         @android.webkit.JavascriptInterface
         fun saveImageFromBase64(base64Data: String, fileName: String) {
             Log.d("WebAppInterface", "saveImageFromBase64 called with fileName: $fileName")
-            // This function is called on a background thread. Keep file I/O here.
             try {
                 val mimeType = "image/webp"
                 val pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1)
@@ -870,7 +927,6 @@ class MainActivity : AppCompatActivity() {
                             throw IOException("Failed to save bitmap.")
                         }
                     }
-                    // Show toast on the UI thread
                     runOnUiThread {
                         Log.d("WebAppInterface", "Image saved successfully to Downloads.")
                         Toast.makeText(this@MainActivity, "이미지가 다운로드 폴더에 저장되었습니다.", Toast.LENGTH_SHORT).show()
@@ -880,7 +936,6 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.e("WebAppInterface", "Failed to save image", e)
                 e.printStackTrace()
-                // Show toast on the UI thread
                 runOnUiThread {
                     Toast.makeText(this@MainActivity, "이미지 저장에 실패했습니다.", Toast.LENGTH_SHORT).show()
                 }
@@ -890,11 +945,9 @@ class MainActivity : AppCompatActivity() {
     
     private fun captureWebViewAsImage() {
         try {
-            // 메모리 부족 방지를 위한 가비지 컬렉션
             System.gc()
             
-            // WebView 크기 확인 및 최적화
-            val maxDimension = 2048 // 최대 해상도 제한
+            val maxDimension = 2048
             val webViewWidth = webView.width
             val webViewHeight = webView.height
             
@@ -910,7 +963,7 @@ class MainActivity : AppCompatActivity() {
             val bitmap = Bitmap.createBitmap(
                 scaledWidth,
                 scaledHeight,
-                Bitmap.Config.RGB_565 // 메모리 사용량 절반으로 줄임
+                Bitmap.Config.RGB_565
             )
             
             val canvas = android.graphics.Canvas(bitmap)
@@ -920,7 +973,6 @@ class MainActivity : AppCompatActivity() {
             
             webView.draw(canvas)
             
-            // 파일로 저장
             val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
             val fileName = "WebCapture_$timeStamp.png"
             
@@ -928,15 +980,13 @@ class MainActivity : AppCompatActivity() {
             val file = File(downloadsDir, fileName)
             
             val fos = FileOutputStream(file)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 80, fos) // 압축률 80%
+            bitmap.compress(Bitmap.CompressFormat.PNG, 80, fos)
             fos.flush()
             fos.close()
             
-            // 메모리 정리
             bitmap.recycle()
             System.gc()
             
-            // 미디어 스캐너에 알림
             val mediaScanIntent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE)
             mediaScanIntent.data = Uri.fromFile(file)
             sendBroadcast(mediaScanIntent)
@@ -946,24 +996,21 @@ class MainActivity : AppCompatActivity() {
         } catch (e: OutOfMemoryError) {
             Log.e("MainActivity", "메모리 부족으로 웹페이지 캡처 실패", e)
             Toast.makeText(this, "메모리가 부족하여 캡처에 실패했습니다", Toast.LENGTH_SHORT).show()
-            System.gc() // 가비지 컬렉션 강제 실행
+            System.gc()
         } catch (e: Exception) {
             Log.e("MainActivity", "웹페이지 캡처 실패", e)
             Toast.makeText(this, "웹페이지 캡처에 실패했습니다", Toast.LENGTH_SHORT).show()
         }
     }
     
-    // 이미지 뷰어 관련 메서드들
     private fun isImageUrl(url: String): Boolean {
         val imageExtensions = arrayOf(".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg")
         val lowerUrl = url.lowercase()
-        // 이미지 확장자 확인 또는 이미지 호스팅 서비스 패턴 확인
         return imageExtensions.any { lowerUrl.contains(it) } || 
                lowerUrl.contains("picsum.photos") ||
                lowerUrl.contains("images/") ||
                lowerUrl.contains("img/") ||
                url.contains("image") ||
-               // Content-Type을 확인할 수 없으므로 일반적인 패턴으로 감지
                (lowerUrl.contains("random=") && lowerUrl.contains("picsum"))
     }
     
@@ -972,25 +1019,21 @@ class MainActivity : AppCompatActivity() {
         
         isImageViewerActive = true
         
-        // 이미지 뷰어 컨테이너 생성
         imageViewerContainer = ConstraintLayout(this).apply {
             id = View.generateViewId()
-            setBackgroundColor(0xDD000000.toInt()) // 반투명 검은색 배경
+            setBackgroundColor(0xDD000000.toInt())
             layoutParams = ConstraintLayout.LayoutParams(
                 ConstraintLayout.LayoutParams.MATCH_PARENT,
                 ConstraintLayout.LayoutParams.MATCH_PARENT
             )
             
-            // 배경 클릭 시 뷰어 닫기
             setOnClickListener { hideImageViewer() }
             
-            // WindowInsets를 고려한 패딩 적용
             ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
                 val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
                 val displayCutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
                 val mandatorySystemGesturesInsets = windowInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
                 
-                // 이미지 뷰어는 전체 화면을 사용하되, safe area를 고려한 패딩 적용
                 val leftPadding = maxOf(
                     systemBarsInsets.left, 
                     displayCutoutInsets.left,
@@ -1013,7 +1056,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         
-        // PhotoView 생성 (고성능 이미지 뷰어)
         photoView = PhotoView(this).apply {
             id = View.generateViewId()
             layoutParams = ConstraintLayout.LayoutParams(
@@ -1021,29 +1063,24 @@ class MainActivity : AppCompatActivity() {
                 ConstraintLayout.LayoutParams.MATCH_PARENT
             )
             
-            // PhotoView 자체 설정
             minimumScale = 0.5f
             maximumScale = 10.0f
             mediumScale = 2.0f
             
-            // 싱글탭으로 이미지 뷰어 닫기
             setOnPhotoTapListener { _, _, _ ->
                 hideImageViewer()
             }
             
-            // 뷰 영역 외부 탭으로도 닫기
             setOnOutsidePhotoTapListener {
                 hideImageViewer()
             }
         }
         
-        // 이미지 로드
         Glide.with(this)
             .load(imageUrl)
             .diskCacheStrategy(DiskCacheStrategy.ALL)
             .into(photoView!!)
         
-        // 뷰 계층에 추가
         imageViewerContainer?.addView(photoView)
         (binding.root as ConstraintLayout).addView(imageViewerContainer)
     }
@@ -1061,22 +1098,17 @@ class MainActivity : AppCompatActivity() {
         photoView = null
     }
     
-    // 앱 종료 확인 다이얼로그
     private fun showExitConfirmDialog() {
         AlertDialog.Builder(this)
             .setTitle("앱 종료")
             .setMessage("정말로 앱을 종료하시겠습니까?")
             .setPositiveButton("종료") { _, _ ->
-                // 앱 종료
                 finishAffinity()
             }
             .setNegativeButton("취소") { dialog, _ ->
-                // 다이얼로그만 닫기
                 dialog.dismiss()
             }
-            .setCancelable(true) // 바깥 영역 터치로도 취소 가능
+            .setCancelable(true)
             .show()
     }
-    
-    
 }
