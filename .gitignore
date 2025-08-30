@@ -18,3 +18,8 @@ captures/
 # Keystore files
 *.jks
 *.keystore
+
+# Build outputs
+*.apk
+*.apks
+*.aab

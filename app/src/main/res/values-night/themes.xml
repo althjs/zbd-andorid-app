@@ -10,8 +10,10 @@
         <item name="colorOnSurface">@color/white</item>
         <!-- 다크모드에서도 상태바와 네비게이션바 색상 설정 -->
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowTranslucentStatus">true</item>
-        <item name="android:navigationBarColor">@color/splash_background</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- Android 15+ Edge-to-Edge 호환성 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
     </style>
 </resources>

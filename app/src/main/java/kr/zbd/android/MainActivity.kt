@@ -96,6 +96,11 @@ class MainActivity : AppCompatActivity() {
 
         // Set status bar icon colors to light
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        
+        // Android 15+ 네비게이션 바 아이콘 색상 설정 (deprecated API 사용 안함)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = false
+        }
 
         // Apply insets to adjust layout for system bars
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { view, windowInsets ->

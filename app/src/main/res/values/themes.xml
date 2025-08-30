@@ -7,8 +7,11 @@
         <item name="colorOnPrimary">@color/white</item>
         <!-- 상태바와 네비게이션바 색상 설정 -->
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowTranslucentStatus">true</item>
+        <!-- Android 15+ Edge-to-Edge 호환성 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
     </style>
 
     <!-- Splash Screen Theme -->
@@ -20,7 +23,10 @@
         <item name="postSplashScreenTheme">@style/Theme.ZBD</item>
         <!-- 스플래시 화면에서도 상태바 색상 설정 -->
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowTranslucentStatus">true</item>
+        <!-- Android 15+ Edge-to-Edge 호환성 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
     </style>
 </resources>

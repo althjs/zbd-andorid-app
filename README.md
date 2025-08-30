@@ -392,6 +392,26 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
   - **호환성 향상**: 폴드형 기기, 다양한 화면 비율, Predictive Back Gesture 지원
   - **매니페스트 업데이트**: `android:enableOnBackInvokedCallback="true"` 추가
 
+- **Android 15 지원 중단 API 문제 해결 (2025-08-30)**
+  - **Material 라이브러리 업데이트**: `1.10.0` → `1.12.0`
+    - `com.google.android.material.datepicker` 관련 지원 중단 API 문제 해결
+    - 최신 Material Design 3 컴포넌트 지원 강화
+  - **지원 중단 API 완전 제거**:
+    - `android.view.Window.setStatusBarColor()` deprecated API 사용 중단
+    - `android.view.Window.setNavigationBarColor()` deprecated API 사용 중단
+    - 테마 기반 설정으로 완전 전환하여 Android 15 호환성 확보
+  - **API 레벨별 테마 최적화**:
+    - `values/themes.xml`: 기본 테마 (API 24+)
+    - `values-v27/themes.xml`: `windowLightNavigationBar` 지원 (API 27+)
+    - `values-night-v27/themes.xml`: 다크 모드 네비게이션 바 최적화
+    - `values-v31/themes.xml`: Android 12+ 스플래시 스크린 호환성
+    - `values-v35/themes.xml`: Android 15+ Edge-to-Edge 완전 최적화
+  - **Android 15 전용 추가 설정**:
+    - `android:windowDrawsSystemBarBackgrounds="true"`: 시스템 바 배경 직접 제어
+    - `android:windowTranslucentNavigation="true"`: 네비게이션 바 투명도 강화
+    - `android:fitsSystemWindows="false"`: Edge-to-Edge 레이아웃 완전 적용
+  - **빌드 최적화**: Lint 에러 해결 및 API 레벨별 호환성 검증 완료
+
 ### v1.0.15 (2025-08-30)
 - **네이버 OAuth 연동 추가**
   - OAuth 연동시 앱/웹 구분방식 요청헤더 UA 값에서 파라미터 형태로 분기
