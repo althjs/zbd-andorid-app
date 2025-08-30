@@ -120,7 +120,6 @@ class MainActivity : AppCompatActivity() {
         // Pull to Refresh 설정
         swipeRefreshLayout.setOnRefreshListener {
             // 새로고침 전에 User Agent 강제 재설정
-            ensureCustomUserAgent()
             webView.reload()
         }
         
@@ -138,32 +137,9 @@ class MainActivity : AppCompatActivity() {
         webView.settings.allowFileAccessFromFileURLs = true
         webView.settings.allowUniversalAccessFromFileURLs = true
         
-        // UserAgent 설정 - 가장 마지막에 적용하고 여러 번 확인
+        // UserAgent 설정 - javascript navigator.userAgent 호출시 ZBD 붙는것 확인됨
         webView.settings.userAgentString = customUserAgent
-        
-        Log.d("MainActivity", "Final Applied UserAgent: ${webView.settings.userAgentString}")
-        Log.d("MainActivity", "=== User Agent 설정 완료 ===")
-        
-        // 설정 직후 한번 더 확인하고 강제 재설정
-        webView.postDelayed({
-            val finalUserAgent = webView.settings.userAgentString
-            Log.d("MainActivity", "UserAgent 재확인: $finalUserAgent")
-            if (!finalUserAgent.contains("ZBD")) {
-                webView.settings.userAgentString = customUserAgent
-                Log.w("MainActivity", "UserAgent 재적용 - 이전: $finalUserAgent, 신규: $customUserAgent")
-            }
-        }, 200)
-        
-        // 추가로 500ms 후에도 한번 더 확인
-        webView.postDelayed({
-            val currentUserAgent = webView.settings.userAgentString
-            if (!currentUserAgent.contains("ZBD")) {
-                webView.settings.userAgentString = customUserAgent
-                Log.w("MainActivity", "UserAgent 최종 강제 재적용: $customUserAgent")
-            } else {
-                Log.d("MainActivity", "UserAgent 설정 성공 확인: $currentUserAgent")
-            }
-        }, 500)
+
         
         // WebView 줌 기능 완전 비활성화
         webView.settings.builtInZoomControls = false
@@ -256,80 +232,6 @@ class MainActivity : AppCompatActivity() {
 
         // Set a custom WebViewClient to handle URL loading
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                request?.let { req ->
-                    val userAgent = req.requestHeaders["User-Agent"]
-                    Log.d("MainActivity", "Request to ${req.url} with User-Agent: $userAgent")
-                    
-                    // ZBD가 포함되지 않은 경우 강제로 User-Agent 헤더 추가
-                    if (userAgent == null || !userAgent.contains("ZBD")) {
-                        val defaultUserAgent = android.webkit.WebSettings.getDefaultUserAgent(this@MainActivity)
-                        val customUserAgent = "$defaultUserAgent ZBD"
-                        
-                        Log.w("MainActivity", "User-Agent missing ZBD! Original: $userAgent, Need to fix: $customUserAgent")
-                        
-                        // 메인 도메인에 대한 요청만 수정 (zbd.kr 도메인)
-                        if (req.url.host?.contains("zbd.kr") == true) {
-                            try {
-                                // OkHttp나 기본 HttpURLConnection 대신 WebView의 내장 메커니즘 사용
-                                val modifiedHeaders = mutableMapOf<String, String>()
-                                req.requestHeaders.forEach { (key, value) ->
-                                    modifiedHeaders[key] = value
-                                }
-                                modifiedHeaders["User-Agent"] = customUserAgent
-                                
-                                Log.d("MainActivity", "Modifying request to ${req.url} with User-Agent: $customUserAgent")
-                                
-                                // 직접 HTTP 요청 생성
-                                val url = URL(req.url.toString())
-                                val connection = url.openConnection() as HttpURLConnection
-                                
-                                // 헤더 설정
-                                modifiedHeaders.forEach { (key, value) ->
-                                    connection.setRequestProperty(key, value)
-                                }
-                                
-                                connection.requestMethod = req.method ?: "GET"
-                                connection.connectTimeout = 10000
-                                connection.readTimeout = 10000
-                                
-                                // 응답 처리
-                                val responseCode = connection.responseCode
-                                val contentType = connection.contentType ?: "text/html"
-                                val encoding = connection.contentEncoding ?: "UTF-8"
-                                
-                                val inputStream = if (responseCode >= 400) {
-                                    connection.errorStream ?: connection.inputStream
-                                } else {
-                                    connection.inputStream
-                                }
-                                
-                                Log.d("MainActivity", "Modified request completed - Status: $responseCode, ContentType: $contentType")
-                                
-                                // 응답 헤더 수집
-                                val responseHeaders = mutableMapOf<String, String>()
-                                connection.headerFields.forEach { (key, values) ->
-                                    if (key != null && values.isNotEmpty()) {
-                                        responseHeaders[key] = values.joinToString(", ")
-                                    }
-                                }
-                                
-                                return android.webkit.WebResourceResponse(
-                                    contentType.split(";")[0].trim(),
-                                    encoding,
-                                    responseCode,
-                                    connection.responseMessage ?: "OK",
-                                    responseHeaders,
-                                    inputStream
-                                )
-                            } catch (e: Exception) {
-                                Log.e("MainActivity", "Error intercepting request to ${req.url}: ${e.message}", e)
-                            }
-                        }
-                    }
-                }
-                return super.shouldInterceptRequest(view, request)
-            }
             
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
@@ -414,44 +316,16 @@ class MainActivity : AppCompatActivity() {
                 swipeRefreshLayout.isRefreshing = true
                 // 웹뷰 로딩 시작 - 아직 준비되지 않음
                 isWebViewReady = false
-                
-                // 페이지 로딩이 시작될 때마다 User Agent 강제 재설정
-                val defaultUserAgent = android.webkit.WebSettings.getDefaultUserAgent(this@MainActivity)
-                val customUserAgent = "$defaultUserAgent ZBD"
-                view?.settings?.userAgentString = customUserAgent
-                Log.d("MainActivity", "onPageStarted - User Agent 강제 설정: $customUserAgent")
-                
-                // WebView 설정도 다시 확인
-                view?.settings?.apply {
-                    userAgentString = customUserAgent
-                    Log.d("MainActivity", "onPageStarted - WebView settings User Agent 재확인: $userAgentString")
-                }
             }
             
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 swipeRefreshLayout.isRefreshing = false
                 
-                // 페이지 완료 후에도 User Agent 다시 확인 및 강제 설정
-                val defaultUserAgent = android.webkit.WebSettings.getDefaultUserAgent(this@MainActivity)
-                val customUserAgent = "$defaultUserAgent ZBD"
-                view?.settings?.userAgentString = customUserAgent
-                Log.d("MainActivity", "onPageFinished - User Agent 재설정: $customUserAgent")
-                
                 // 웹뷰 로딩 완료 후 렌더링 완료까지 500ms 딜레이
                 view?.postDelayed({
                     isWebViewReady = true
                 }, 500)
-                
-                // JavaScript로 User Agent 값 확인
-                view?.evaluateJavascript("navigator.userAgent") { result ->
-                    Log.d("MainActivity", "JavaScript navigator.userAgent: $result")
-                    
-                    // 만약 ZBD가 없다면 경고 출력
-                    if (result?.contains("ZBD") != true) {
-                        Log.w("MainActivity", "WARNING: User Agent does not contain ZBD! Result: $result")
-                    }
-                }
                 
                 // JavaScript를 통해 Pull to Refresh 상태 감지 개선
                 view?.evaluateJavascript("""
@@ -614,7 +488,6 @@ class MainActivity : AppCompatActivity() {
         // Load the initial URL if not from a deep link
         if (intent?.data == null) {
             // 최종 User-Agent 확인 및 강제 설정
-            ensureCustomUserAgent()
             webView.loadUrl("https://zbd.kr/")
         }
         
@@ -666,8 +539,6 @@ class MainActivity : AppCompatActivity() {
                 Log.d("MainActivity", "Added app=1 parameter to OAuth callback URL")
             }
             
-            Log.d("MainActivity", "Loading URL in WebView: $url")
-            ensureCustomUserAgent()
             webView.loadUrl(url)
         } else {
             Log.d("MainActivity", "No deep link data found")
@@ -1113,40 +984,5 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
     
-    // User-Agent 강제 설정 메서드
-    private fun ensureCustomUserAgent() {
-        val defaultUserAgent = android.webkit.WebSettings.getDefaultUserAgent(this)
-        val customUserAgent = "$defaultUserAgent ZBD"
-        
-        Log.d("MainActivity", "=== ensureCustomUserAgent 시작 ===")
-        Log.d("MainActivity", "Default UserAgent: $defaultUserAgent")
-        Log.d("MainActivity", "Target UserAgent: $customUserAgent")
-        
-        // WebView settings에 강제 설정
-        webView.settings.userAgentString = customUserAgent
-        
-        // 설정 후 즉시 확인
-        val appliedUserAgent = webView.settings.userAgentString
-        Log.d("MainActivity", "Applied UserAgent: $appliedUserAgent")
-        
-        if (!appliedUserAgent.contains("ZBD")) {
-            Log.w("MainActivity", "User-Agent 설정 실패! 재시도...")
-            // 100ms 후 재시도
-            webView.postDelayed({
-                webView.settings.userAgentString = customUserAgent
-                val retryUserAgent = webView.settings.userAgentString
-                Log.d("MainActivity", "Retry UserAgent: $retryUserAgent")
-                
-                if (!retryUserAgent.contains("ZBD")) {
-                    Log.e("MainActivity", "User-Agent 설정 최종 실패!")
-                } else {
-                    Log.d("MainActivity", "User-Agent 설정 성공 (재시도)")
-                }
-            }, 100)
-        } else {
-            Log.d("MainActivity", "User-Agent 설정 성공")
-        }
-        
-        Log.d("MainActivity", "=== ensureCustomUserAgent 완료 ===")
-    }
+    
 }
