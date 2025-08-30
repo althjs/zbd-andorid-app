@@ -415,3 +415,10 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
 - 기본 웹뷰 기능 및 앱 링크 지원
 - 파일 업로드 및 사진 촬영 기능 추가
 - Google OAuth 연동 지원
+
+
+
+### 빌드하고 단말에 설치
+```
+adb uninstall kr.zbd.android && ./gradlew bundleRelease && rm -f app-release.apks && bundletool build-apks --bundle=app/build/outputs/bundle/release/app-release.aab --output=app-release.apks --ks=keys/release.keystore --ks-pass=pass:1duftlagl! --ks-key-alias=release --key-pass=pass:1duftlagl! && bundletool install-apks --apks=app-release.apks
+```
