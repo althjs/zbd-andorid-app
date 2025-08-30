@@ -92,15 +92,28 @@ class MainActivity : AppCompatActivity() {
 
         // Apply insets to adjust layout for system bars
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { view, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            
             // Set the height of the statusBarBackground view to match the status bar height
             val params = binding.statusBarBackground.layoutParams
-            params.height = insets.top
+            params.height = systemBarsInsets.top
             binding.statusBarBackground.layoutParams = params
 
+            // 키보드 높이 계산
+            val keyboardHeight = imeInsets.bottom
+            val isKeyboardVisible = keyboardHeight > 0
+            
             // Apply padding to the main content (swipeRefreshLayout) to avoid overlap with navigation bar
-            // No need to apply top padding here as statusBarBackground handles it
-            binding.swipeRefreshLayout.setPadding(insets.left, 0, insets.right, insets.bottom)
+            // 키보드가 올라온 경우 키보드 높이만큼, 아닌 경우 네비게이션 바 높이만큼 패딩 적용
+            val bottomPadding = if (isKeyboardVisible) keyboardHeight else systemBarsInsets.bottom
+            binding.swipeRefreshLayout.setPadding(systemBarsInsets.left, 0, systemBarsInsets.right, bottomPadding)
+            
+            // 웹뷰에 키보드 상태 알림
+            webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('keyboardToggle', { detail: { visible: $isKeyboardVisible, height: $keyboardHeight } }));",
+                null
+            )
 
             WindowInsetsCompat.CONSUMED
         }
