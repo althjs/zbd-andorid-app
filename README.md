@@ -376,6 +376,27 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
 
 ## 버전 히스토리
 
+### v1.0.16 (2025-08-30)
+- **Android 15 Edge-to-Edge 디스플레이 최적화**
+  - Android 15(SDK 35) 타겟팅 앱의 edge-to-edge 디스플레이 지원 개선
+  - `androidx.activity:activity-ktx:1.9.1` 라이브러리 추가로 `enableEdgeToEdge()` 함수 지원
+  - **주요 개선사항**:
+    - Android 15 이상에서 `enableEdgeToEdge()` 호출, 미만 버전에서는 기존 방식 유지
+    - WindowInsets 처리 강화: 디스플레이 컷아웃, 필수 시스템 제스처 영역 모두 고려
+    - 웹뷰에 상세한 인셋 정보 전달로 JavaScript에서 안전 영역 활용 가능
+    - 이미지 뷰어에서도 WindowInsets 적용으로 전체화면에서 안전 영역 보장
+  - **Android 15 전용 테마 추가** (`values-v35/themes.xml`):
+    - `windowOptOutEdgeToEdgeEnforcement=false`: Edge-to-edge 강제 적용
+    - `enforceStatusBarContrast=false`: 상태바 대비 자동 조정 비활성화
+    - `enforceNavigationBarContrast=false`: 네비게이션바 대비 자동 조정 비활성화
+  - **호환성 향상**: 폴드형 기기, 다양한 화면 비율, Predictive Back Gesture 지원
+  - **매니페스트 업데이트**: `android:enableOnBackInvokedCallback="true"` 추가
+
+### v1.0.15 (2025-08-30)
+- **네이버 OAuth 연동 추가**
+  - OAuth 연동시 앱/웹 구분방식 요청헤더 UA 값에서 파라미터 형태로 분기
+  - 가상키보드 올라올때 웹뷰 리사이징 추가
+
 ### v1.0.14 (2025-08-16)
 - **상태바(Status Bar) 색상 및 레이아웃 개선**
   - 최신 Android 단말(API 30 이상)에서 상태바 색상이 흰색으로 표시되고 웹뷰와 겹치는 문제 해결.

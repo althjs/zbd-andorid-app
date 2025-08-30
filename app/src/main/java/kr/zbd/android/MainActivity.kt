@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
@@ -25,6 +26,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -81,8 +83,13 @@ class MainActivity : AppCompatActivity() {
         
         super.onCreate(savedInstanceState)
 
-        // Allow drawing behind the system bars
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Android 15 edge-to-edge 지원을 위한 enableEdgeToEdge() 호출
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            enableEdgeToEdge()
+        } else {
+            // Android 15 미만에서는 기존 방식 사용
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+        }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -94,10 +101,16 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainLayout) { view, windowInsets ->
             val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            val displayCutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val mandatorySystemGesturesInsets = windowInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
+            
+            Log.d("MainActivity", "WindowInsets - systemBars: $systemBarsInsets, ime: $imeInsets, cutout: $displayCutoutInsets")
             
             // Set the height of the statusBarBackground view to match the status bar height
+            // 디스플레이 컷아웃과 시스템 바 중 더 큰 값 사용
+            val statusBarHeight = maxOf(systemBarsInsets.top, displayCutoutInsets.top)
             val params = binding.statusBarBackground.layoutParams
-            params.height = systemBarsInsets.top
+            params.height = statusBarHeight
             binding.statusBarBackground.layoutParams = params
 
             // 키보드 높이 계산
@@ -105,19 +118,44 @@ class MainActivity : AppCompatActivity() {
             val isKeyboardVisible = keyboardHeight > 0
             
             // Apply padding to the main content (swipeRefreshLayout) to avoid overlap with navigation bar
-            // 키보드가 올라온 경우 키보드 높이만큼, 아닌 경우 네비게이션 바 높이만큼 패딩 적용
-            val bottomPadding = if (isKeyboardVisible) keyboardHeight else systemBarsInsets.bottom
-            binding.swipeRefreshLayout.setPadding(systemBarsInsets.left, 0, systemBarsInsets.right, bottomPadding)
+            // 좌우 패딩은 디스플레이 컷아웃, 시스템 제스처, 시스템 바를 모두 고려
+            val leftPadding = maxOf(
+                systemBarsInsets.left, 
+                displayCutoutInsets.left,
+                mandatorySystemGesturesInsets.left
+            )
+            val rightPadding = maxOf(
+                systemBarsInsets.right, 
+                displayCutoutInsets.right,
+                mandatorySystemGesturesInsets.right
+            )
             
-            // 웹뷰에 키보드 상태 알림
+            // 키보드가 올라온 경우 키보드 높이만큼, 아닌 경우 네비게이션 바 높이만큼 패딩 적용
+            val bottomPadding = if (isKeyboardVisible) {
+                keyboardHeight
+            } else {
+                maxOf(systemBarsInsets.bottom, mandatorySystemGesturesInsets.bottom)
+            }
+            
+            binding.swipeRefreshLayout.setPadding(leftPadding, 0, rightPadding, bottomPadding)
+            
+            // 웹뷰에 insets 정보와 키보드 상태 알림
+            val insetsInfo = """
+                {
+                    "systemBars": {"left": ${systemBarsInsets.left}, "top": ${systemBarsInsets.top}, "right": ${systemBarsInsets.right}, "bottom": ${systemBarsInsets.bottom}},
+                    "displayCutout": {"left": ${displayCutoutInsets.left}, "top": ${displayCutoutInsets.top}, "right": ${displayCutoutInsets.right}, "bottom": ${displayCutoutInsets.bottom}},
+                    "keyboard": {"visible": $isKeyboardVisible, "height": $keyboardHeight},
+                    "safePadding": {"left": $leftPadding, "top": $statusBarHeight, "right": $rightPadding, "bottom": $bottomPadding}
+                }
+            """.trimIndent()
+            
             webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('keyboardToggle', { detail: { visible: $isKeyboardVisible, height: $keyboardHeight } }));",
+                "window.dispatchEvent(new CustomEvent('windowInsetsChanged', { detail: $insetsInfo }));",
                 null
             )
 
             WindowInsetsCompat.CONSUMED
         }
-        setContentView(binding.root)
 
         webView = binding.webView
         swipeRefreshLayout = binding.swipeRefreshLayout
@@ -507,7 +545,7 @@ class MainActivity : AppCompatActivity() {
         // JavaScript 인터페이스 추가
         webView.addJavascriptInterface(WebAppInterface(), "Android")
 
-        // onBackPressed() 대체
+        // Predictive Back Gesture 지원을 위한 콜백 설정
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
@@ -531,7 +569,7 @@ class MainActivity : AppCompatActivity() {
         WebView.setWebContentsDebuggingEnabled(true)
     }
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Handle deep links when the activity is already running
         handleIntent(intent)
@@ -930,6 +968,34 @@ class MainActivity : AppCompatActivity() {
             
             // 배경 클릭 시 뷰어 닫기
             setOnClickListener { hideImageViewer() }
+            
+            // WindowInsets를 고려한 패딩 적용
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
+                val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+                val displayCutoutInsets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                val mandatorySystemGesturesInsets = windowInsets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures())
+                
+                // 이미지 뷰어는 전체 화면을 사용하되, safe area를 고려한 패딩 적용
+                val leftPadding = maxOf(
+                    systemBarsInsets.left, 
+                    displayCutoutInsets.left,
+                    mandatorySystemGesturesInsets.left
+                )
+                val topPadding = maxOf(systemBarsInsets.top, displayCutoutInsets.top)
+                val rightPadding = maxOf(
+                    systemBarsInsets.right, 
+                    displayCutoutInsets.right,
+                    mandatorySystemGesturesInsets.right
+                )
+                val bottomPadding = maxOf(
+                    systemBarsInsets.bottom, 
+                    mandatorySystemGesturesInsets.bottom
+                )
+                
+                view.setPadding(leftPadding, topPadding, rightPadding, bottomPadding)
+                
+                WindowInsetsCompat.CONSUMED
+            }
         }
         
         // PhotoView 생성 (고성능 이미지 뷰어)
