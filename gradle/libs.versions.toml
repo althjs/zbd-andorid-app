@@ -4,6 +4,7 @@ minSdk = "24"
 targetSdk = "35"
 androidx-core-ktx = "1.13.1"
 androidx-appcompat = "1.6.1"
+androidx-activity-ktx = "1.9.2"
 material = "1.12.0"
 androidx-constraintlayout = "2.1.4"
 junit = "4.13.2"
@@ -13,6 +14,7 @@ androidx-espresso-core = "3.5.1"
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidx-core-ktx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "androidx-appcompat" }
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidx-activity-ktx" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "androidx-constraintlayout" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

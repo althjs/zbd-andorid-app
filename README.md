@@ -376,6 +376,9 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
 
 ## 버전 히스토리
 
+### v1.0.17 (2025-08-30)
+- v.1.0.16에서 패치한 문제 재발생했는데, 다시 수정함
+
 ### v1.0.16 (2025-08-30)
 - **Android 15 Edge-to-Edge 디스플레이 최적화**
   - Android 15(SDK 35) 타겟팅 앱의 edge-to-edge 디스플레이 지원 개선

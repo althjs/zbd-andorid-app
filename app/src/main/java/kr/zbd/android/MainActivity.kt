@@ -83,9 +83,16 @@ class MainActivity : AppCompatActivity() {
         
         super.onCreate(savedInstanceState)
 
-        // Android 15 edge-to-edge 지원을 위한 enableEdgeToEdge() 호출
+        // Android 15 edge-to-edge 최적화
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            enableEdgeToEdge()
+            // Android 15+에서는 최신 enableEdgeToEdge() 함수 사용
+            try {
+                enableEdgeToEdge()
+            } catch (e: Exception) {
+                // enableEdgeToEdge 실패 시 fallback
+                Log.w("MainActivity", "enableEdgeToEdge failed, using fallback", e)
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+            }
         } else {
             // Android 15 미만에서는 기존 방식 사용
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -187,6 +194,10 @@ class MainActivity : AppCompatActivity() {
         // Enable JavaScript and other settings
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+
+        /** 로컬스토리지 관련 */
+        webView.settings.databaseEnabled = true
+
         webView.settings.javaScriptCanOpenWindowsAutomatically = true
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
@@ -204,9 +215,8 @@ class MainActivity : AppCompatActivity() {
         webView.settings.loadWithOverviewMode = true
         webView.settings.useWideViewPort = true
         
-        // 메모리 최적화 설정
+        // 캐시 설정
         webView.settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-        webView.settings.databaseEnabled = true
         
         // 하드웨어 가속 활성화
         webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null)
