@@ -216,6 +216,10 @@ class MainActivity : AppCompatActivity() {
         // UserAgent 설정 - javascript navigator.userAgent 호출시 ZBD 붙는것 확인됨
         webView.settings.userAgentString = customUserAgent
 
+        // 시스템 글꼴 크기(접근성 글꼴 배율)를 WebView 글자에 적용하지 않는다.
+        // 기본값은 fontScale 을 따라가서(예: 130%) 웹 레이아웃이 깨졌음 — 브라우저·PC 와 같은 크기로 고정.
+        webView.settings.textZoom = 100
+
         
         // WebView 줌 기능 완전 비활성화
         webView.settings.builtInZoomControls = false
