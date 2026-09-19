@@ -1,7 +1,7 @@
 [versions]
-compileSdk = "35"
+compileSdk = "36"
 minSdk = "24"
-targetSdk = "35"
+targetSdk = "36"
 androidx-core-ktx = "1.13.1"
 androidx-appcompat = "1.6.1"
 androidx-activity-ktx = "1.10.1"
@@ -22,5 +22,5 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "a
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "androidx-espresso-core" }
 
 [plugins]
-android-application = { id = "com.android.application", version = "8.2.0" }
+android-application = { id = "com.android.application", version = "8.10.1" }
 jetbrains-kotlin-android = { id = "org.jetbrains.kotlin.android", version = "1.9.0" }
