@@ -1,0 +1,6 @@
+# Firebase 콘솔 > 프로젝트 설정 > 일반 > 내 앱(Android: kr.zbd.messenger) 값을 firebase.properties 로 복사해 채운다.
+# google-services.json 은 쓰지 않는다 — 앱이 이 값으로 FirebaseApp 을 직접 만든다.
+FIREBASE_PROJECT_ID=
+FIREBASE_APP_ID=
+FIREBASE_API_KEY=
+FIREBASE_SENDER_ID=

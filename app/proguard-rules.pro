@@ -75,3 +75,6 @@
 -dontwarn org.apache.http.**
 -dontwarn android.webkit.**
 -dontwarn javax.annotation.**
+# 웹 화면이 부르는 앱 기능(JS 인터페이스) — 이름이 바뀌면 안 된다
+-keepclassmembers class kr.zbd.android.AppBridge { @android.webkit.JavascriptInterface <methods>; }
+-keepclassmembers class kr.zbd.android.UserAppBridge { @android.webkit.JavascriptInterface <methods>; }

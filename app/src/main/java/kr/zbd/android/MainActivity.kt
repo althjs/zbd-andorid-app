@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
     // ViewBinding 객체. 레이아웃의 뷰에 접근할 때 사용
     private lateinit var binding: ActivityMainBinding
     // 웹페이지를 표시하는 WebView
-    private lateinit var webView: WebView
+    lateinit var webView: WebView
     // 당겨서 새로고침(Pull to Refresh) 기능을 위한 레이아웃
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     // 파일 업로드 콜백 (웹에서 파일 업로드 시 사용)
@@ -569,6 +569,8 @@ class MainActivity : AppCompatActivity() {
         
         // JavaScript 인터페이스 추가
         webView.addJavascriptInterface(WebAppInterface(), "Android")
+        // 앱 푸시(FCM) — 웹 화면의 알림 등록이 웹 푸시 대신 앱 푸시 토큰을 쓰게
+        webView.addJavascriptInterface(UserAppBridge(this), "ZbdApp")
 
         // Predictive Back Gesture 지원을 위한 콜백 설정
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

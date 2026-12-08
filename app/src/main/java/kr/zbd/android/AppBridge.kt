@@ -1,0 +1,144 @@
+package kr.zbd.android
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 웹 화면이 부르는 앱 기능 — window.ZbdApp.
+ * 업체 주소(저장된 chat.…)의 화면에서만 동작한다(다른 주소로 이동하면 모두 거절).
+ */
+class AppBridge(private val a: MessengerActivity) {
+    private var rec: SpeechRecognizer? = null
+    private var recId = 0
+
+    private fun trusted(): Boolean = a.currentHost() == Site.host(a)
+
+    @JavascriptInterface fun isApp(): Boolean = true
+    @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+
+    // ── 푸시 ──
+    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.token(a) else ""
+    @JavascriptInterface fun pushConfigured(): Boolean = Push.configured
+    @JavascriptInterface fun notifyGranted(): Boolean = a.notifyGranted()
+    @JavascriptInterface fun requestNotify() { if (trusted()) a.runOnUiThread { a.askNotify() } }
+
+    // ── 업체 변경·바깥 주소 ──
+    @JavascriptInterface fun changeSite() { if (trusted()) a.runOnUiThread { a.changeSite() } }
+    @JavascriptInterface fun reload() { a.runOnUiThread { a.reloadPage() } }
+    @JavascriptInterface fun openExternal(url: String) {
+        if (trusted() && url.startsWith("http")) a.runOnUiThread { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
+    // ── 음성 입력(안드로이드 WebView 에는 SpeechRecognition 이 없어 앱이 대신) ──
+    @JavascriptInterface fun speechAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(a)
+
+    @JavascriptInterface fun speechStart(id: Int, lang: String) {
+        if (!trusted()) return
+        a.runOnUiThread {
+            a.ensureMic { ok -> if (ok) begin(id, lang) else send(id, "error", JSONObject.quote("not-allowed")).also { send(id, "end", "null") } }
+        }
+    }
+
+    @JavascriptInterface fun speechStop(id: Int) {
+        a.runOnUiThread { if (id == recId) rec?.stopListening() }
+    }
+
+    private fun send(id: Int, ev: String, data: String) = a.js("window.__zbdSR&&window.__zbdSR($id,'$ev',$data)")
+
+    private fun begin(id: Int, lang: String) {
+        end()
+        recId = id
+        val r = SpeechRecognizer.createSpeechRecognizer(a)
+        rec = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(p: Bundle?) = send(id, "start", "null")
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(t: Int, p: Bundle?) {}
+            override fun onPartialResults(p: Bundle?) = results(id, p, false)
+            override fun onResults(p: Bundle?) {
+                results(id, p, true)
+                finish(id)
+            }
+            override fun onError(e: Int) {
+                val name = when (e) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no-speech"
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "not-allowed"
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network"
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> "aborted"
+                    else -> "aborted"
+                }
+                send(id, "error", JSONObject.quote(name))
+                finish(id)
+            }
+        })
+        r.startListening(
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        )
+    }
+
+    private fun results(id: Int, p: Bundle?, final: Boolean) {
+        val t = p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+        send(id, "result", JSONArray().put(JSONObject().put("t", t).put("f", final)).toString())
+    }
+
+    private fun finish(id: Int) {
+        if (id == recId) end()
+        send(id, "end", "null")
+    }
+
+    fun end() {
+        try { rec?.destroy() } catch (_: Exception) {}
+        rec = null
+    }
+
+    companion object {
+        /** 페이지가 열릴 때마다 넣는 스크립트 — 표준 SpeechRecognition 모양으로 앱 음성 인식을 연결 */
+        const val SPEECH_SHIM = """(function(){
+if(window.__zbdSRInit||!window.ZbdApp||!ZbdApp.speechAvailable())return;window.__zbdSRInit=1;
+var live={},seq=0;
+function SR(){this.lang='ko-KR';this.continuous=false;this.interimResults=false;this.maxAlternatives=1;this._id=0;}
+SR.prototype.start=function(){if(this._id)return;this._id=++seq;live[this._id]=this;ZbdApp.speechStart(this._id,this.lang||'ko-KR');};
+SR.prototype.stop=function(){if(this._id)ZbdApp.speechStop(this._id);};
+SR.prototype.abort=SR.prototype.stop;
+window.__zbdSR=function(id,ev,data){var r=live[id];if(!r)return;
+if(ev==='result'){var res=data.map(function(x){var a=[{transcript:x.t,confidence:1}];a.isFinal=!!x.f;return a;});
+if(!r.interimResults&&!res[0].isFinal)return;r.onresult&&r.onresult({results:res,resultIndex:0});}
+else if(ev==='error'){r.onerror&&r.onerror({error:data});}
+else if(ev==='start'){r.onstart&&r.onstart({});}
+else if(ev==='end'){delete live[id];r._id=0;r.onend&&r.onend({});}};
+window.SpeechRecognition=window.webkitSpeechRecognition=SR;
+})();"""
+    }
+}
+
+/** 즈비드 사이트(zbd.kr) 화면용 — 앱 푸시 등록만(사이트 주소의 화면에서만 값이 나온다) */
+class UserAppBridge(private val a: MainActivity) {
+    private fun trusted(): Boolean = try {
+        val h = android.net.Uri.parse(a.webView.url).host
+        h == "zbd.kr" || h?.endsWith(".zbd.kr") == true
+    } catch (_: Exception) { false }
+
+    @JavascriptInterface fun isApp(): Boolean = true
+    @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.token(a) else ""
+    @JavascriptInterface fun pushConfigured(): Boolean = Push.configured
+    @JavascriptInterface fun notifyGranted(): Boolean =
+        android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(a, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    @JavascriptInterface fun requestNotify() {
+        if (trusted() && !notifyGranted()) a.runOnUiThread { androidx.core.app.ActivityCompat.requestPermissions(a, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9001) }
+    }
+}

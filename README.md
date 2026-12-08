@@ -466,3 +466,11 @@ adb shell pm verify-app-links --re-verify kr.zbd.android
 ```
 adb uninstall kr.zbd.android && ./gradlew bundleRelease && rm -f app-release.apks && bundletool build-apks --bundle=app/build/outputs/bundle/release/app-release.aab --output=app-release.apks --ks=keys/release.keystore --ks-pass=pass:1duftlagl! --ks-key-alias=release --key-pass=pass:1duftlagl! && bundletool install-apks --apks=app-release.apks
 ```
+## v1.1.0 — 즈비드 메신저 통합 (2026-12-08)
+같은 앱(`kr.zbd.android`) 안에 **업체 관리자 메신저**를 합쳤다. 런처 아이콘이 둘: 「즈비드」(zbd.kr 사이트, 기존) · 「즈비드 메신저」(`ConnectActivity` → `MessengerActivity`).
+- 업체 주입: 딥링크 `zbdchat://connect?host=업체주소` · `https://zbd.kr/app/c?host=…` · 스토어 설치 레퍼러 `&referrer=host%3D…` · 직접 입력. 주소는 `chat.{도메인}` 으로 정규화(`Site.kt`)하고 서버 설치 정보로 확인.
+- 앱 푸시(FCM): `Push.kt`·`PushService.kt` — 서버가 웹 푸시와 같은 알림 JSON(data `p`)과 등록 주소(`o`)를 보낸다. `o` 가 연결한 업체 메신저 주소면 메신저로, 아니면 zbd.kr 로 연다. 통화(전체 화면 벨)·읽음 취소·같은 화면 보는 중 생략·배지.
+- 음성 입력: WebView 에 `SpeechRecognition` 이 없어 `AppBridge.SPEECH_SHIM` 이 `webkitSpeechRecognition` 을 앱 음성 인식에 연결. 음성·영상 통화는 웹 코드 그대로(마이크·카메라 권한만 앱이).
+- 웹 화면 쪽 브리지 `window.ZbdApp`(메신저 `AppBridge`, 사이트 `UserAppBridge`) — 푸시 토큰은 해당 주소의 화면에서만 나온다.
+- Firebase: `firebase.properties.example` → `firebase.properties`(프로젝트 ID·앱 ID·API 키·발신자 ID, google-services.json 은 안 씀). 서버 `.env FCM_SERVICE_ACCOUNT_FILE`.
+- 아직: Firebase 프로젝트 등록, 다른 업체 서버의 FCM 발송 중계(zbd.kr 중계 API), 실기기 시험, Play 등록.

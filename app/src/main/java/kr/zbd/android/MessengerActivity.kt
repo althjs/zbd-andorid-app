@@ -1,0 +1,233 @@
+package kr.zbd.android
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.view.View
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+
+/** 연결된 업체의 메신저 화면(WebView) — 음성·영상 통화·대화 모드·음성 입력·파일 첨부·알림 이동을 웹과 똑같이 */
+class MessengerActivity : AppCompatActivity() {
+    private lateinit var web: WebView
+    private lateinit var swipe: SwipeRefreshLayout
+    private lateinit var bridge: AppBridge
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var micWait: ((Boolean) -> Unit)? = null
+    private var permReq: PermissionRequest? = null
+
+    private val pickFiles = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { list ->
+        fileCb?.onReceiveValue(list.toTypedArray())
+        fileCb = null
+    }
+    private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        micWait?.invoke(r[Manifest.permission.RECORD_AUDIO] == true || has(Manifest.permission.RECORD_AUDIO))
+        micWait = null
+        permReq?.let { req ->
+            val ok = mutableListOf<String>()
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in req.resources && has(Manifest.permission.RECORD_AUDIO)) ok += PermissionRequest.RESOURCE_AUDIO_CAPTURE
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in req.resources && has(Manifest.permission.CAMERA)) ok += PermissionRequest.RESOURCE_VIDEO_CAPTURE
+            if (ok.isEmpty()) req.deny() else req.grant(ok.toTypedArray())
+        }
+        permReq = null
+    }
+
+    private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        current = this
+        val base = Site.base(this) ?: run {
+            startActivity(Intent(this, ConnectActivity::class.java))
+            finish()
+            return
+        }
+        web = WebView(this)
+        swipe = SwipeRefreshLayout(this).apply {
+            addView(web)
+            // 웹이 스스로 당겨 새로고침(pull-refresh)을 처리하는 화면이 많다 — 앱은 맨 위에서 당길 때만
+            setOnRefreshListener { web.reload(); postDelayed({ isRefreshing = false }, 800) }
+            setColorSchemeColors(0xFF31726C.toInt())
+        }
+        setContentView(swipe)
+        bridge = AppBridge(this)
+
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.databaseEnabled = true
+        s.mediaPlaybackRequiresUserGesture = false
+        s.allowFileAccess = false
+        s.allowContentAccess = true
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.textZoom = 100
+        s.setSupportMultipleWindows(false)
+        s.userAgentString = s.userAgentString + " ZBDMessenger/" + BuildConfig.VERSION_NAME
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(web, false)
+        }
+        web.addJavascriptInterface(bridge, "ZbdApp")
+        web.setDownloadListener { url, ua, cd, mime, _ ->
+            try {
+                val rq = DownloadManager.Request(Uri.parse(url))
+                    .setMimeType(mime)
+                    .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
+                    .addRequestHeader("User-Agent", ua)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, cd, mime))
+                getSystemService(Context.DOWNLOAD_SERVICE).let { (it as DownloadManager).enqueue(rq) }
+                Toast.makeText(this, "다운로드를 시작합니다", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                val u = r.url
+                if (u.scheme == "blob" || u.scheme == "data" || u.scheme == "about") return false
+                if (u.host == Site.host(this@MessengerActivity)) return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+                return true
+            }
+
+            override fun onPageStarted(v: WebView, url: String, f: Bitmap?) {
+                Foreground.url = url
+                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
+            }
+
+            override fun onPageFinished(v: WebView, url: String) {
+                swipe.isRefreshing = false
+                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
+            }
+
+            override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
+                Foreground.url = url
+            }
+
+            override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
+                if (r.isForMainFrame) showOffline()
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null)
+                fileCb = cb
+                val t = p.acceptTypes?.firstOrNull { it.isNotBlank() } ?: "*/*"
+                pickFiles.launch(t)
+                return true
+            }
+
+            // 음성·영상 통화(WebRTC) — 앱의 마이크·카메라 권한을 받은 뒤 웹에 허용
+            override fun onPermissionRequest(req: PermissionRequest) {
+                if (Uri.parse(req.origin.toString()).host != Site.host(this@MessengerActivity)) { req.deny(); return }
+                val need = mutableListOf<String>()
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in req.resources && !has(Manifest.permission.RECORD_AUDIO)) need += Manifest.permission.RECORD_AUDIO
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in req.resources && !has(Manifest.permission.CAMERA)) need += Manifest.permission.CAMERA
+                if (need.isEmpty()) {
+                    req.grant(req.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }.toTypedArray())
+                } else {
+                    permReq = req
+                    askPerms.launch(need.toTypedArray())
+                }
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+            }
+        })
+        web.loadUrl(intentUrl(intent) ?: base)
+        askNotify()
+    }
+
+    private fun intentUrl(i: Intent?): String? {
+        val u = i?.getStringExtra("url") ?: return null
+        return if (Uri.parse(u).host == Site.host(this)) u else null
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        intentUrl(i)?.let { web.loadUrl(it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Foreground.visible = true
+        web.onResume()
+        // 푸시 토큰이 바뀌었을 수 있다 — 웹이 다시 등록하도록
+        tokenChanged()
+    }
+
+    override fun onPause() {
+        Foreground.visible = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (current === this) current = null
+        if (::bridge.isInitialized) bridge.end()
+        super.onDestroy()
+    }
+
+    fun currentHost(): String? = try { Uri.parse(web.url).host } catch (_: Exception) { null }
+    fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
+    fun tokenChanged() = js("window.dispatchEvent(new Event('zbd:app-push-token'))")
+    fun reloadPage() { web.loadUrl(Site.base(this) ?: return) }
+
+    fun changeSite() {
+        Site.clear(this)
+        startActivity(Intent(this, ConnectActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    fun notifyGranted() = Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)
+    fun askNotify() {
+        if (!notifyGranted()) askPerms.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+    }
+
+    fun ensureMic(cb: (Boolean) -> Unit) {
+        if (has(Manifest.permission.RECORD_AUDIO)) cb(true)
+        else { micWait = cb; askPerms.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+    }
+
+    private fun showOffline() {
+        val host = Site.host(this) ?: ""
+        web.loadDataWithBaseURL(
+            "https://$host/",
+            """<html><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#173B37;color:#fff;text-align:center;padding:48px 24px">
+<h3>연결할 수 없어요</h3><p style="color:#B7D3CF">$host</p>
+<button style="font-size:16px;padding:10px 24px" onclick="ZbdApp.reload()">다시 시도</button>
+<p><a style="color:#B7D3CF" href="#" onclick="ZbdApp.changeSite();return false">업체 변경</a></p></body></html>""",
+            "text/html", "utf-8", null
+        )
+    }
+
+    companion object {
+        @Volatile var current: MessengerActivity? = null
+    }
+}

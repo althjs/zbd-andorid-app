@@ -29,4 +29,9 @@
         <!-- Android 15+ Edge-to-Edge 호환성 -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
     </style>
+    <style name="Theme.ZBD.Messenger" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#173B37</item>
+        <item name="android:navigationBarColor">#173B37</item>
+        <item name="android:windowBackground">#173B37</item>
+    </style>
 </resources>

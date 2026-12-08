@@ -23,3 +23,5 @@ captures/
 *.apk
 *.apks
 *.aab
+
+firebase.properties
