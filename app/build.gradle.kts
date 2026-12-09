@@ -19,8 +19,8 @@ android {
         applicationId = "kr.zbd.android"
         minSdk = 24
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.2.3"
+        versionCode = 33
+        versionName = "1.2.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         

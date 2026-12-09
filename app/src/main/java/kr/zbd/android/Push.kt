@@ -90,7 +90,14 @@ object Push {
     fun handle(c: Context, raw: String, origin0: String?) {
         // 서버가 구독의 등록 주소(origin)를 같이 보낸다 — 메신저 앱 주소면 메신저, 그 밖(zbd.kr)은 즈비드 사이트
         val origin = origin0?.takeIf { it.isNotBlank() } ?: Site.host(c) ?: "zbd.kr"
-        val appKey = Site.appOf(c, origin) // chat·mail·office·photo — 업체 앱 주소면 그 앱, 아니면 즈비드 사이트
+        val d0 = try { JSONObject(raw) } catch (_: Exception) { null }
+        var appKey = Site.appOf(c, origin) // chat·mail·office·photo — 업체 앱 주소면 그 앱, 아니면 즈비드 사이트
+        if (appKey == null && Site.host(c) != null && origin != "zbd.kr" && origin != "talk.zbd.kr") {
+            // 같은 업체 도메인(관리자 주소 backyard.X 등)에서 등록된 알림 · 메신저 주소면 메신저로
+            val base = Site.host(c)!!.substringAfter('.')
+            val u = d0?.optString("url").orEmpty()
+            if (origin == Site.host(c) || origin.substringAfter('.') == base || u.contains("/messenger") || u.contains("room=")) appKey = "chat"
+        }
         val messenger = appKey != null
         val d = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("title", "즈비드").put("body", raw) }
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -99,7 +106,7 @@ object Push {
         // 그 사이 읽었으면 띄우지 않는다(묻지 못하면 띄운다)
         d.optString("check").takeIf { it.isNotEmpty() }?.let { if (appKey == "chat" && !stillUnread(c, it)) return }
         val isCall = d.optBoolean("call", false)
-        val url = abs(origin, d.optString("url"))
+        val url = abs(if (appKey != null) (Site.appHost(c, appKey) ?: origin) else origin, d.optString("url"))
         // 통화는 앱이 앞에 있으면 소켓으로 받기 배너가 뜬다 / 같은 화면을 보는 중이면 알리지 않는다
         if (isCall && Foreground.visible) return
         val quiet = abs(origin, d.optString("quietPath").ifEmpty { d.optString("url") })
