@@ -67,6 +67,19 @@ class MessengerActivity : AppCompatActivity() {
         web = WebView(this)
         // 앱의 당겨 새로고침은 쓰지 않는다 — 메신저는 문서 스크롤을 잠가 두고 목록이 안쪽에서 스크롤돼 목록을 가로채 버린다(웹이 자체 당겨 새로고침 제공)
         setContentView(web)
+        // 안드로이드 15+ 는 화면이 상태 표시줄 밑까지 그려진다 — 웹이 시스템 막대·키보드와 겹치지 않게 안쪽 여백
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+        window.decorView.setBackgroundColor(0xFFFFFFFF.toInt())
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(web) { v, w ->
+            val i = w.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                    androidx.core.view.WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(i.left, i.top, i.right, i.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
         bridge = AppBridge(this)
 
         val s = web.settings

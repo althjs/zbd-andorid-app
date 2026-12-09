@@ -44,6 +44,7 @@ object Push {
                 )
             }
             FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(c, it); MessengerActivity.current?.tokenChanged() }
+                .addOnFailureListener { e -> android.widget.Toast.makeText(c, "푸시 토큰 발급 실패: " + (e.message ?: e.javaClass.simpleName), android.widget.Toast.LENGTH_LONG).show() }
         } catch (_: Exception) {
         }
     }
