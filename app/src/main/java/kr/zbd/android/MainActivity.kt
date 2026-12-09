@@ -93,14 +93,7 @@ class MainActivity : AppCompatActivity() {
         splashScreen?.setKeepOnScreenCondition { !isWebViewReady && !isOffline }
 
         super.onCreate(savedInstanceState)
-
-        // 업체가 연결돼 있으면 런처 아이콘은 업체 메신저로 — 즈비드 홈은 앱 전환 막대의 「즈비드」 로
-        if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && intent?.data == null &&
-            !intent.getBooleanExtra("stay", false) && Site.host(this) != null) {
-            MessengerActivity.openApp(this, "chat", null)
-            finish()
-            return
-        }
+        Shortcuts.refresh(this)
 
         // Android 15 이상에서 엣지-투-엣지 레이아웃 적용
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {

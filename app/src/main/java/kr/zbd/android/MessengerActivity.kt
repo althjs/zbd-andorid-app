@@ -186,7 +186,8 @@ class MessengerActivity : AppCompatActivity() {
         })
         web.loadUrl(intentUrl(intent) ?: base)
         askNotify()
-        buildTabs()
+        tabs.visibility = View.GONE // 하단 앱 선택 막대는 쓰지 않는다(길게 눌러 바로가기로 선택)
+        Shortcuts.refresh(this)
     }
 
     private fun appOf(i: Intent?): String {
