@@ -905,7 +905,16 @@ class MainActivity : AppCompatActivity() {
                             val inv = Uri.parse("x://r?$ref").getQueryParameter("invite")
                             if (!inv.isNullOrBlank() && inv.length <= 24) {
                                 pr.edit().putString("code", inv).apply()
-                                runOnUiThread { webView.evaluateJavascript("window.dispatchEvent(new Event('zbd:invite'))", null) }
+                                runOnUiThread {
+                                    // 초대로 설치한 첫 실행은 기본 첫 화면(라이프) 대신 친구 채팅으로 — 딥링크로 연 경우는 그대로 둔다
+                                    if (intent?.data == null) {
+                                        homePath = "/talk"
+                                        homeShown = true
+                                        clearHistoryPending = true
+                                        webView.loadUrl("https://zbd.kr/talk")
+                                    }
+                                    webView.evaluateJavascript("window.dispatchEvent(new Event('zbd:invite'))", null)
+                                }
                             }
                         }
                     } catch (_: Exception) {
