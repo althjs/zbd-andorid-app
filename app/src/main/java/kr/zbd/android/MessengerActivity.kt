@@ -27,12 +27,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 /** 연결된 업체의 메신저 화면(WebView) — 음성·영상 통화·대화 모드·음성 입력·파일 첨부·알림 이동을 웹과 똑같이 */
 class MessengerActivity : AppCompatActivity() {
     private lateinit var web: WebView
-    private lateinit var swipe: SwipeRefreshLayout
     private lateinit var bridge: AppBridge
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var micWait: ((Boolean) -> Unit)? = null
@@ -67,13 +65,8 @@ class MessengerActivity : AppCompatActivity() {
             return
         }
         web = WebView(this)
-        swipe = SwipeRefreshLayout(this).apply {
-            addView(web)
-            // 웹이 스스로 당겨 새로고침(pull-refresh)을 처리하는 화면이 많다 — 앱은 맨 위에서 당길 때만
-            setOnRefreshListener { web.reload(); postDelayed({ isRefreshing = false }, 800) }
-            setColorSchemeColors(0xFF31726C.toInt())
-        }
-        setContentView(swipe)
+        // 앱의 당겨 새로고침은 쓰지 않는다 — 메신저는 문서 스크롤을 잠가 두고 목록이 안쪽에서 스크롤돼 목록을 가로채 버린다(웹이 자체 당겨 새로고침 제공)
+        setContentView(web)
         bridge = AppBridge(this)
 
         val s = web.settings
@@ -121,7 +114,7 @@ class MessengerActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
-                swipe.isRefreshing = false
+                
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
             }
 
