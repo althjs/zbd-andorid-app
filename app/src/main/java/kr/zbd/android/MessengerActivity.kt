@@ -212,6 +212,14 @@ class MessengerActivity : AppCompatActivity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
         setIntent(i)
+        // 다른 앱(예: 알림은 메신저인데 마지막에 메일이 떠 있던 화면)이 받았으면 이 화면을 그 앱으로 바꿔 그 주소를 연다
+        val k = appOf(i)
+        if (k != appKey) {
+            val home = Site.appHost(this, k)?.let { "https://$it" } ?: return
+            appKey = k
+            web.loadUrl(i.getStringExtra("url")?.takeIf { Site.appOf(this, Uri.parse(it).host) == k } ?: home)
+            return
+        }
         intentUrl(i)?.let { web.loadUrl(it) }
     }
 
