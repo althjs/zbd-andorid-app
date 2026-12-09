@@ -139,12 +139,12 @@ class MessengerActivity : AppCompatActivity() {
             override fun onPageStarted(v: WebView, url: String, f: Bitmap?) {
                 Foreground.url = url
                 currentHost()
-                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
+                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null); v.evaluateJavascript(AppBridge.HIDE_BELL, null)
             }
 
             override fun onPageFinished(v: WebView, url: String) {
                 currentHost()
-                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
+                v.evaluateJavascript(AppBridge.SPEECH_SHIM, null); v.evaluateJavascript(AppBridge.HIDE_BELL, null)
             }
 
             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {

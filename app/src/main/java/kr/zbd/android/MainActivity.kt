@@ -406,6 +406,7 @@ class MainActivity : AppCompatActivity() {
             
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                view?.evaluateJavascript(AppBridge.HIDE_BELL, null)
                 swipeRefreshLayout.isRefreshing = false
                 
                 // 웹뷰 로딩 완료 후 렌더링 완료까지 500ms 딜레이

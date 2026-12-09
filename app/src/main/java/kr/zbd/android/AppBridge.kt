@@ -148,6 +148,8 @@ class AppBridge(private val a: MessengerActivity) {
 
     companion object {
         /** 페이지가 열릴 때마다 넣는 스크립트 — 표준 SpeechRecognition 모양으로 앱 음성 인식을 연결 */
+        /** 웹의 알림 켜기·설정 아이콘 숨김 — 알림은 앱 설정 화면에서 다룬다 */
+        const val HIDE_BELL = """(function(){if(document.getElementById('zbd-hide-bell'))return;var s=document.createElement('style');s.id='zbd-hide-bell';s.textContent='[aria-label="알림 켜기"],[aria-label="알림 설정"]{display:none !important}';(document.head||document.documentElement).appendChild(s);})();"""
         const val SPEECH_SHIM = """(function(){
 if(window.ZbdApp&&ZbdApp.ttsSpeak&&!window.speechSynthesis&&!window.__zbdTTSInit){window.__zbdTTSInit=1;var tl={},tn=0;
 function U(t){this.text=t;this.lang='ko-KR';this.rate=1;this.pitch=1;this.volume=1;}

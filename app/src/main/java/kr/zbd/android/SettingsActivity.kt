@@ -70,6 +70,12 @@ class SettingsActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(16), dp(4), 0, 0) })
 
+        root.addView(section("알림"))
+        root.addView(note("앱마다 알림을 따로 켜고 끌 수 있어요. 항목을 누르면 그 알림의 기기 설정이 열려요(소리·진동·잠금화면 포함)."))
+        notiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(notiBox)
+        renderNoti()
+
         root.addView(section("화면"))
         root.addView(Switch(this).apply {
             text = "각 앱 오른쪽 아래에 설정 아이콘 표시"
@@ -160,6 +166,38 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun title(t: String) = TextView(this).apply { text = t; textSize = 24f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF173B37.toInt()); setPadding(dp(16), dp(20), dp(16), dp(4)) }
+    private var notiBox: LinearLayout? = null
+    override fun onResume() { super.onResume(); renderNoti() }
+
+    private fun renderNoti() {
+        val box = notiBox ?: return
+        box.removeAllViews()
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        val master = nm.areNotificationsEnabled()
+        fun row(name: String, desc: String, on: Boolean, open: () -> Unit) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); isClickable = true; setOnClickListener { open() } }
+            r.addView(TextView(this).apply { text = name + "  ·  " + (if (on) "켜짐" else "꺼짐"); textSize = 16f; setTextColor(if (on) 0xFF111111.toInt() else 0xFF9AA5A3.toInt()) })
+            r.addView(TextView(this).apply { text = desc; textSize = 12f; setTextColor(0xFF6B7775.toInt()) })
+            box.addView(r)
+        }
+        row("전체 알림", if (master) "이 앱의 알림 허용 상태 — 누르면 기기 알림 설정" else "꺼져 있어요 — 눌러서 허용해 주세요", master) {
+            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+        val chans = listOf(
+            Triple(Push.CH_MSG, "메신저 · 친구 채팅 · 즈비드", "새 메시지·알림"),
+            Triple(Push.CH_MAIL, "메일", "새 메일 알림"),
+            Triple(Push.CH_OFFICE, "오피스", "문서 공유·편집 알림"),
+            Triple(Push.CH_PHOTO, "포토샵", "포토샵 알림"),
+            Triple(Push.CH_CALL, "통화", "음성·영상 통화 알림")
+        )
+        for ((id, name, desc) in chans) {
+            val on = master && (android.os.Build.VERSION.SDK_INT < 26 || (nm.getNotificationChannel(id)?.importance ?: 0) != android.app.NotificationManager.IMPORTANCE_NONE)
+            row(name, desc, on) {
+                startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, id))
+            }
+        }
+    }
+
     private fun section(t: String) = TextView(this).apply { text = t; textSize = 14f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF4F6F6B.toInt()); setPadding(dp(16), dp(20), dp(16), dp(6)) }
     private fun note(t: String) = TextView(this).apply { text = t; textSize = 13f; setTextColor(0xFF7A8F8C.toInt()); setPadding(dp(16), dp(2), dp(16), dp(6)) }
     private fun small(t: String, f: () -> Unit) = Button(this, null, android.R.attr.borderlessButtonStyle).apply { text = t; textSize = 13f; setOnClickListener { f() } }
