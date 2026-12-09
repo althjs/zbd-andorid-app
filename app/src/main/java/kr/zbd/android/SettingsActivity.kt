@@ -165,8 +165,10 @@ class SettingsActivity : AppCompatActivity() {
         else Intent(Intent.ACTION_VIEW, Uri.parse("zbdapp://$k")).setClassName(this, "kr.zbd.android.MessengerActivity")
         val icon = Shortcuts.icons[k]?.let { android.graphics.drawable.Icon.createWithResource(this, it) }
             ?: android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon)
-        val info = ShortcutInfo.Builder(this, "pin_$k").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
-        sm.requestPinShortcut(info, null)
+        val info = ShortcutInfo.Builder(this, "pin_${k}_${System.currentTimeMillis()}").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
+        // 같은 id 로 다시 요청하면 런처가 대기 중인 앞 요청으로 보고 무시한다 → 매번 새 id
+        val ok = try { sm.requestPinShortcut(info, null) } catch (e: Exception) { false }
+        if (!ok) Toast.makeText(this, "홈 화면 추가를 시작하지 못했어요. 다시 눌러 주세요", Toast.LENGTH_SHORT).show()
     }
 
     private fun title(t: String) = TextView(this).apply { text = t; textSize = 24f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF173B37.toInt()); setPadding(dp(16), dp(20), dp(16), dp(4)) }
