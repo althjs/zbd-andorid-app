@@ -60,6 +60,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     // 웹페이지를 표시하는 WebView
     lateinit var webView: WebView
+    private var homeShown = false
+    private var clearHistoryPending = false
     // 당겨서 새로고침(Pull to Refresh) 기능을 위한 레이아웃
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     // 파일 업로드 콜백 (웹에서 파일 업로드 시 사용)
@@ -407,6 +409,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(AppBridge.HIDE_BELL, null)
+                if (clearHistoryPending) { clearHistoryPending = false; view?.clearHistory() }
+                else if (view?.canGoBack() == true) homeShown = false
                 android.webkit.CookieManager.getInstance().flush()
                 swipeRefreshLayout.isRefreshing = false
                 
@@ -600,7 +604,14 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     else -> {
-                        showExitConfirmDialog()
+                        // 마지막으로 닫히기 전에는 홈(라이프) 화면을 한 번 보여 준다
+                        if (!homeShown) {
+                            homeShown = true
+                            clearHistoryPending = true
+                            webView.loadUrl("https://zbd.kr/life")
+                        } else {
+                            showExitConfirmDialog()
+                        }
                     }
                 }
             }
