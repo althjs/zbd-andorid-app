@@ -13,7 +13,7 @@ object Site {
     private val appLabels = setOf("admin", "backyard", "mail", "office", "photo", "talk", "www")
 
     fun host(c: Context): String? = c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("host", null)
-    fun save(c: Context, host: String) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("host", host).remove("apps").remove("apps2").apply()
+    fun save(c: Context, host: String) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("host", host).remove("apps").remove("apps2").remove("apps3").apply()
     fun clear(c: Context) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().clear().apply()
     fun base(c: Context): String? = host(c)?.let { "https://$it" }
 
@@ -67,8 +67,12 @@ object Site {
     }
 
     /** 쓸 수 있는 앱 키 목록 기억(처음 확인한 뒤) */
-    fun savedApps(c: Context): Set<String>? = c.getSharedPreferences(P, Context.MODE_PRIVATE).getStringSet("apps2", null)
-    fun saveApps(c: Context, s: Set<String>) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putStringSet("apps2", s).apply()
+    fun savedApps(c: Context): Set<String>? {
+        val sp = c.getSharedPreferences(P, Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - sp.getLong("apps3At", 0L) > 6 * 3600_000L) return null
+        return sp.getStringSet("apps3", null)
+    }
+    fun saveApps(c: Context, s: Set<String>) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putStringSet("apps3", s).putLong("apps3At", System.currentTimeMillis()).apply()
 
     /** 즈비드 메신저 주소인지 서버에 물어 본다(설치 정보 manifest) — 네트워크라 백그라운드에서 */
     fun verify(host: String): Boolean = try {
