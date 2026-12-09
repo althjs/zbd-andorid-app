@@ -43,7 +43,7 @@ object Push {
                         .build()
                 )
             }
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(c, it) }
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(c, it); MessengerActivity.current?.tokenChanged() }
         } catch (_: Exception) {
         }
     }

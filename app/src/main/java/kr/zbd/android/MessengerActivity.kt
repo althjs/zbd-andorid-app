@@ -52,6 +52,7 @@ class MessengerActivity : AppCompatActivity() {
             if (ok.isEmpty()) req.deny() else req.grant(ok.toTypedArray())
         }
         permReq = null
+        tokenChanged() // 알림 권한을 허용한 직후 — 푸시 등록 다시 시도
     }
 
     private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
@@ -177,6 +178,7 @@ class MessengerActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::web.isInitialized) tokenChanged()
         Foreground.visible = true
         web.onResume()
         // 푸시 토큰이 바뀌었을 수 있다 — 웹이 다시 등록하도록
