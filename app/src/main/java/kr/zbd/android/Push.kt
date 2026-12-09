@@ -46,17 +46,34 @@ object Push {
                         .build()
                 )
             }
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { saveToken(c, it); MessengerActivity.current?.tokenChanged() }
-                .addOnFailureListener { e -> android.widget.Toast.makeText(c, "푸시 토큰 발급 실패: " + (e.message ?: e.javaClass.simpleName), android.widget.Toast.LENGTH_LONG).show() }
+            fetchToken(c, 0)
         } catch (_: Exception) {
         }
     }
 
-    /** 웹 화면이 부르는 곳(별도 스레드) — 재설치 직후처럼 토큰이 아직 안 왔으면 최대 8초 기다린다 */
+    @Volatile var failed = false
+
+    /** 토큰 받기 — 구글 서비스가 잠깐 안 될 수 있어(SERVICE_NOT_AVAILABLE 등) 실패하면 15초·1분·5분·30분 뒤 다시 시도한다. 마지막까지 안 되면 그때만 원인을 알린다 */
+    private fun fetchToken(c: Context, n: Int) {
+        FirebaseMessaging.getInstance().token
+            .addOnSuccessListener { failed = false; saveToken(c, it); MessengerActivity.current?.tokenChanged() }
+            .addOnFailureListener { e ->
+                failed = true
+                val delays = longArrayOf(15_000, 60_000, 300_000, 1_800_000)
+                if (n < delays.size) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { fetchToken(c, n + 1) } catch (_: Exception) {} }, delays[n])
+                } else {
+                    val r = generateSequence<Throwable>(e) { it.cause }.last()
+                    android.widget.Toast.makeText(c, "푸시 토큰 발급 실패: " + (r.message ?: r.javaClass.simpleName).take(80), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+    }
+
+    /** 웹 화면이 부르는 곳 — JS 호출은 화면 스레드를 멈춰 세우므로 오래 기다리지 않는다(발급이 실패했으면 바로 빈 값, 아니면 최대 1.5초) */
     fun tokenWait(c: Context): String {
         var t = token(c)
         var n = 0
-        while (t.isEmpty() && configured && n < 40) { Thread.sleep(200); t = token(c); n++ }
+        while (t.isEmpty() && configured && !failed && n < 8) { Thread.sleep(200); t = token(c); n++ }
         return t
     }
     fun token(c: Context): String = c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("token", "") ?: ""
