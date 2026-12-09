@@ -27,7 +27,7 @@ object Shortcuts {
                 val ok = Site.savedApps(ctx) ?: Site.apps.keys.filter {
                     it == "chat" || Site.appHost(ctx, it)?.let { h -> Site.verifyApp(h, it) } == true
                 }.toSet().also { Site.saveApps(ctx, it) }
-                val list = Site.apps.keys.filter { it in ok }.mapIndexed { i, app ->
+                val list = listOf("chat","talk","mail","office","photo").filter { it in ok && it in Site.apps }.take(4).mapIndexed { i, app ->
                     val (s, l) = labels[app] ?: (app to app)
                     ShortcutInfo.Builder(ctx, "app_$app")
                         .setShortLabel(s).setLongLabel(l)
