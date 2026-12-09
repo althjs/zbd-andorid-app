@@ -62,6 +62,10 @@ object Push {
     fun token(c: Context): String = c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("token", "") ?: ""
     fun saveToken(c: Context, t: String) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("token", t).apply()
 
+    /** 설정 화면 스위치 — 앱별 알림 켜기/끄기(기본 켜짐). 키: zbd·chat·talk·mail·office·photo */
+    fun appOn(c: Context, k: String): Boolean = c.getSharedPreferences(P, Context.MODE_PRIVATE).getBoolean("noti_$k", true)
+    fun setAppOn(c: Context, k: String, on: Boolean) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putBoolean("noti_$k", on).apply()
+
     /** 앱마다 알림 채널을 나눈다 — 설정에서 메신저 알림만 끄고 메일은 켜 둘 수 있게 */
     private fun chanOf(app: String?) = when (app) { "mail" -> CH_MAIL; "office" -> CH_OFFICE; "photo" -> CH_PHOTO; else -> CH_MSG }
 
@@ -113,6 +117,7 @@ object Push {
         // 그 사이 읽었으면 띄우지 않는다(묻지 못하면 띄운다)
         d.optString("check").takeIf { it.isNotEmpty() }?.let { if (appKey == "chat" && !stillUnread(c, it)) return }
         val isCall = d.optBoolean("call", false)
+        if (!isCall && !appOn(c, appKey ?: "zbd")) return
         val url = abs(if (appKey != null) (Site.appHost(c, appKey) ?: origin) else origin, d.optString("url"))
         // 통화는 앱이 앞에 있으면 소켓으로 받기 배너가 뜬다 / 같은 화면을 보는 중이면 알리지 않는다
         if (isCall && Foreground.visible) return

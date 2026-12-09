@@ -71,7 +71,7 @@ class SettingsActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(16), dp(4), 0, 0) })
 
         root.addView(section("알림"))
-        root.addView(note("앱마다 알림을 따로 켜고 끌 수 있어요. 항목을 누르면 그 알림의 기기 설정이 열려요(소리·진동·잠금화면 포함)."))
+        root.addView(note("앱별 알림은 아래 앱 목록의 스위치로 켜고 꺼요. 여기서는 전체 알림과 통화 알림의 기기 설정(소리·진동·잠금화면)을 열어요."))
         notiBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(notiBox)
         renderNoti()
@@ -121,6 +121,10 @@ class SettingsActivity : AppCompatActivity() {
             }
             radios[k] = rb
             row.addView(rb, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Switch(this).apply {
+                isChecked = Push.appOn(this@SettingsActivity, k)
+                setOnCheckedChangeListener { _, v -> Push.setAppOn(this@SettingsActivity, k, v) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(4) })
             row.addView(small("열기") { if (guard(k)) openApp(k) })
             row.addView(small("홈에 추가") { if (guard(k)) pin(k) })
             list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(1) })
@@ -184,10 +188,6 @@ class SettingsActivity : AppCompatActivity() {
             startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
         }
         val chans = listOf(
-            Triple(Push.CH_MSG, "메신저 · 친구 채팅 · 즈비드", "새 메시지·알림"),
-            Triple(Push.CH_MAIL, "메일", "새 메일 알림"),
-            Triple(Push.CH_OFFICE, "오피스", "문서 공유·편집 알림"),
-            Triple(Push.CH_PHOTO, "포토샵", "포토샵 알림"),
             Triple(Push.CH_CALL, "통화", "음성·영상 통화 알림")
         )
         for ((id, name, desc) in chans) {
