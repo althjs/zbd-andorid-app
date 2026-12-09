@@ -408,11 +408,20 @@ class MainActivity : AppCompatActivity() {
                 showOnlineUI() // Hide offline screen when a new page starts loading
             }
             
+            // /life → /life/today 처럼 사이트가 스스로 주소를 바꿔 끼우면(replaceState, 로그인 여부 확인 뒤 이동) onPageFinished 는 오지 않고 이 함수만 온다
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                if (homeRecordPending) {
+                    if (view?.canGoBack() == true) homeRecordPending = false
+                    else homePath = try { android.net.Uri.parse(url ?: "").path?.trimEnd('/') } catch (_: Exception) { null }
+                }
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(AppBridge.HIDE_BELL, null)
-                // 처음 열린 기본 화면(/life 가 다른 경로로 넘어갈 수 있다)을 홈으로 기억 — 안 그러면 첫 뒤로가기가 홈을 다시 불러 깜빡이고 두 번 눌러야 한다
-                if (homeRecordPending) { homeRecordPending = false; homePath = try { android.net.Uri.parse(url ?: "").path?.trimEnd('/') } catch (_: Exception) { null } }
+                // 처음 열린 기본 화면을 홈으로 기억(주소는 위 doUpdateVisitedHistory 가 따라간다) — 로딩이 끝나고 3초 뒤 기억을 멈춘다
+                if (homeRecordPending) view?.postDelayed({ homeRecordPending = false }, 3000)
                 if (clearHistoryPending) { clearHistoryPending = false; view?.clearHistory() }
                 else if (view?.canGoBack() == true) homeShown = false
                 android.webkit.CookieManager.getInstance().flush()
