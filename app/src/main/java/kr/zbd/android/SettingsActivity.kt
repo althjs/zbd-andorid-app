@@ -25,6 +25,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var list: LinearLayout
     private val radios = LinkedHashMap<String, RadioButton>()
     private var busy = false
+    private var usable: Set<String>? = null // null = 아직 확인 중
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -46,14 +47,15 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(title("설정"))
         root.addView(note("연결된 업체: ${Site.host(this)?.substringAfter('.') ?: ""}"))
 
-        root.addView(section("사용 중인 앱 · 기본 앱"))
-        root.addView(note("라디오를 고르면 즈비드 아이콘을 눌렀을 때 그 앱이 먼저 열려요."))
+        root.addView(section("전체 앱 · 기본 앱"))
+        root.addView(note("전체 앱이 나와요. 이 업체가 쓰지 않는 앱은 「사용 안 함」으로 표시되고 열 수 없어요. 라디오를 고르면 즈비드 아이콘을 눌렀을 때 그 앱이 먼저 열려요."))
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list)
-        renderRows(listOf("chat"), "확인 중…")
+        usable = Site.savedApps(this)
+        renderRows()
         Thread {
-            val ok = Site.usableApps(this)
-            runOnUiThread { renderRows(ok, null) }
+            val ok = Site.usableApps(this).toSet()
+            runOnUiThread { usable = ok; renderRows() }
         }.start()
         root.addView(Button(this).apply {
             text = "앱 목록 새로 확인"
@@ -62,8 +64,8 @@ class SettingsActivity : AppCompatActivity() {
                 busy = true
                 Toast.makeText(context, "확인 중…", Toast.LENGTH_SHORT).show()
                 Thread {
-                    val ok = Site.usableApps(this@SettingsActivity, true)
-                    runOnUiThread { busy = false; renderRows(ok, null) }
+                    val ok = Site.usableApps(this@SettingsActivity, true).toSet()
+                    runOnUiThread { busy = false; usable = ok; renderRows() }
                 }.start()
             }
         }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(16), dp(4), 0, 0) })
@@ -89,13 +91,15 @@ class SettingsActivity : AppCompatActivity() {
         Shortcuts.refresh(this)
     }
 
-    private fun renderRows(ok: List<String>, hint: String?) {
+    private fun renderRows() {
         list.removeAllViews()
         radios.clear()
         val def = Site.defaultApp(this)
-        val keys = listOf("zbd") + ok
-        for (k in keys) {
+        val ok = usable
+        val eff = if (def != "zbd" && ok != null && def !in ok) "zbd" else def
+        for (k in listOf("zbd", "chat", "talk", "mail", "office", "photo")) {
             val name = Shortcuts.labels[k]?.first ?: k
+            val off = k != "zbd" && ok != null && k !in ok
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -103,18 +107,32 @@ class SettingsActivity : AppCompatActivity() {
                 setPadding(dp(12), dp(4), dp(8), dp(4))
             }
             val rb = RadioButton(this).apply {
-                text = name
+                text = name + when { k == "zbd" -> ""; ok == null -> "  (확인 중)"; off -> "  (사용 안 함)"; else -> "" }
                 textSize = 16f
-                isChecked = k == (if (def in keys) def else "zbd")
-                setOnClickListener { pick(k) }
+                if (off) setTextColor(0xFF9AA8A6.toInt())
+                isChecked = k == eff
+                setOnClickListener { if (guard(k)) pick(k) else radios.forEach { (key, r) -> r.isChecked = key == eff } }
             }
             radios[k] = rb
             row.addView(rb, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(small("열기") { openApp(k) })
-            row.addView(small("홈에 추가") { pin(k) })
+            row.addView(small("열기") { if (guard(k)) openApp(k) })
+            row.addView(small("홈에 추가") { if (guard(k)) pin(k) })
             list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(1) })
         }
-        if (hint != null) list.addView(note(hint))
+    }
+
+    /** 이 업체가 쓰는 앱이 아니면 알려 준다 */
+    private fun guard(k: String): Boolean {
+        if (k == "zbd") return true
+        val ok = usable
+        if (ok == null) { Toast.makeText(this, "앱 사용 여부를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요", Toast.LENGTH_SHORT).show(); return false }
+        if (k in ok) return true
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("사용 중이 아닌 앱")
+            .setMessage("연결된 업체(${Site.host(this)?.substringAfter('.') ?: ""})는 「${Shortcuts.labels[k]?.first ?: k}」 앱을 사용하고 있지 않아요.")
+            .setPositiveButton("확인", null)
+            .show()
+        return false
     }
 
     private fun pick(k: String) {
