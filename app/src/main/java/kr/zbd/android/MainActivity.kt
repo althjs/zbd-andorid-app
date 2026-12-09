@@ -574,7 +574,7 @@ class MainActivity : AppCompatActivity() {
 
         // Load the initial URL if not from a deep link
         if (intent?.data == null) {
-            webView.loadUrl("https://zbd.kr/")
+            webView.loadUrl("https://zbd.kr/life")
         }
         
         // JavaScript 인터페이스 추가
