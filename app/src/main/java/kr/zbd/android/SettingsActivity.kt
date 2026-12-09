@@ -165,7 +165,7 @@ class SettingsActivity : AppCompatActivity() {
         else Intent(Intent.ACTION_VIEW, Uri.parse("zbdapp://$k")).setClassName(this, "kr.zbd.android.MessengerActivity")
         val icon = Shortcuts.icons[k]?.let { android.graphics.drawable.Icon.createWithResource(this, it) }
             ?: android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon)
-        val info = ShortcutInfo.Builder(this, "pin_${k}_${System.currentTimeMillis()}").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
+        val info = ShortcutInfo.Builder(this, "pin_$k").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
         // 런처가 실제로 추가했을 때만 오는 신호 — 안 오면 런처가 요청을 삼킨 것
         val action = "kr.zbd.android.PIN_DONE"
         var done = false

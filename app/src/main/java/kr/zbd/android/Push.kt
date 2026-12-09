@@ -160,12 +160,23 @@ object Push {
         } else {
             b.setCategory(NotificationCompat.CATEGORY_MESSAGE)
         }
+        // 홈 화면에 올려 둔 그 앱의 바로가기 아이콘에도 알림 점(배지)이 뜨게 — 알림에 바로가기 ID 를 단다
+        pinnedShortcut(c, appKey ?: "zbd")?.let { b.setShortcutId(it) }
         d.optJSONObject("appBadge")?.let { if (it.optInt("count") > 0) b.setNumber(it.optInt("count")) }
         iconOf(origin, d.optString("icon"))?.let { b.setLargeIcon(it) }
         try {
             nm.notify(tag, 1, b.build())
         } catch (_: SecurityException) { // 알림 권한 없음
         }
+    }
+
+    /** 홈 화면에 고정된 그 앱의 바로가기 ID("pin_{앱}_…") — 없으면 null */
+    private fun pinnedShortcut(c: Context, app: String): String? {
+        if (Build.VERSION.SDK_INT < 26) return null
+        return try {
+            c.getSystemService(android.content.pm.ShortcutManager::class.java)?.pinnedShortcuts
+                ?.firstOrNull { it.id == "pin_$app" || it.id.startsWith("pin_${app}_") }?.id
+        } catch (_: Exception) { null }
     }
 
     private fun iconOf(origin: String, icon: String): Bitmap? {
