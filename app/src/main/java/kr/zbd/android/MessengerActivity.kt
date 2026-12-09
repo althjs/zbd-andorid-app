@@ -198,7 +198,11 @@ class MessengerActivity : AppCompatActivity() {
                 if (web.canGoBack()) web.goBack()
                 else if (!homeShown && !atHome()) { // 마지막으로 닫히기 전에는 목록(앱 첫 화면)을 한 번 보여 준다
                     homeShown = true; clearHistoryPending = true; web.loadUrl(base)
-                } else moveTaskToBack(true)
+                } else {
+                    // 그냥 moveTaskToBack 만 하면 시스템이 바로 아래 작업(마지막에 쓴 다른 앱 — 친구 채팅 등)을 앞에 올려 그 앱이 닫히는 것처럼 보인다 → 홈 화면으로
+                    try { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                    moveTaskToBack(true)
+                }
             }
         })
         web.loadUrl(intentUrl(intent) ?: base)
