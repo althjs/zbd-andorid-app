@@ -407,6 +407,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(AppBridge.HIDE_BELL, null)
+                android.webkit.CookieManager.getInstance().flush()
                 swipeRefreshLayout.isRefreshing = false
                 
                 // 웹뷰 로딩 완료 후 렌더링 완료까지 500ms 딜레이
@@ -610,6 +611,16 @@ class MainActivity : AppCompatActivity() {
 
         // Setup connectivity monitor
         setupConnectivityMonitor()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        android.webkit.CookieManager.getInstance().flush() // 로그인 쿠키를 디스크에 — 앱이 갑자기 종료돼도 유지
+    }
+
+    override fun onStop() {
+        super.onStop()
+        android.webkit.CookieManager.getInstance().flush()
     }
 
     override fun onResume() {

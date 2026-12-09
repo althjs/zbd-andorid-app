@@ -143,6 +143,7 @@ class MessengerActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(v: WebView, url: String) {
+                android.webkit.CookieManager.getInstance().flush()
                 currentHost()
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null); v.evaluateJavascript(AppBridge.HIDE_BELL, null)
             }
@@ -253,6 +254,7 @@ class MessengerActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        android.webkit.CookieManager.getInstance().flush()
         Foreground.visible = false
         super.onPause()
     }
