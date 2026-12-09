@@ -10,10 +10,10 @@ import android.os.Build
 
 /** 런처 아이콘을 길게 눌렀을 때 뜨는 바로가기 — 연결된 업체가 실제로 쓰는 앱만 */
 object Shortcuts {
-    private val icons = mapOf("chat" to R.drawable.ic_sc_chat, "mail" to R.drawable.ic_sc_mail, "office" to R.drawable.ic_sc_office, "photo" to R.drawable.ic_sc_photo)
+    private val icons = mapOf("chat" to R.drawable.ic_sc_chat, "mail" to R.drawable.ic_sc_mail, "office" to R.drawable.ic_sc_office, "photo" to R.drawable.ic_sc_photo, "talk" to R.drawable.ic_sc_talk)
     private val labels = mapOf(
         "chat" to ("메신저" to "즈비드 메신저"), "mail" to ("메일" to "즈비드 메일"),
-        "office" to ("오피스" to "즈비드 오피스"), "photo" to ("포토샵" to "즈비드 포토샵"),
+        "office" to ("오피스" to "즈비드 오피스"), "photo" to ("포토샵" to "즈비드 포토샵"), "talk" to ("친구 채팅" to "즈비드 친구 채팅"),
     )
 
     /** 백그라운드에서 호출 — 처음엔 앱 주소를 확인하고 결과는 저장해 두었다가 다음부터 바로 쓴다 */

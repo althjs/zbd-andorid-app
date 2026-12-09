@@ -64,7 +64,7 @@ class AppBridge(private val a: MessengerActivity) {
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
 
     // ── 푸시 ──
-    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.token(a) else ""
+    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.tokenWait(a) else ""
     @JavascriptInterface fun pushConfigured(): Boolean = Push.configured
     @JavascriptInterface fun notifyGranted(): Boolean = a.notifyGranted()
     @JavascriptInterface fun requestNotify() { if (trusted()) a.runOnUiThread { a.askNotify() } }
@@ -182,7 +182,7 @@ class UserAppBridge(private val a: MainActivity) {
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
-    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.token(a) else ""
+    @JavascriptInterface fun pushToken(): String = if (trusted()) Push.tokenWait(a) else ""
     @JavascriptInterface fun pushConfigured(): Boolean = Push.configured
     @JavascriptInterface fun notifyGranted(): Boolean =
         android.os.Build.VERSION.SDK_INT < 33 || androidx.core.content.ContextCompat.checkSelfPermission(a, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED

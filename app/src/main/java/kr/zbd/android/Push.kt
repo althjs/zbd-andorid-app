@@ -52,6 +52,13 @@ object Push {
         }
     }
 
+    /** 웹 화면이 부르는 곳(별도 스레드) — 재설치 직후처럼 토큰이 아직 안 왔으면 최대 8초 기다린다 */
+    fun tokenWait(c: Context): String {
+        var t = token(c)
+        var n = 0
+        while (t.isEmpty() && configured && n < 40) { Thread.sleep(200); t = token(c); n++ }
+        return t
+    }
     fun token(c: Context): String = c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("token", "") ?: ""
     fun saveToken(c: Context, t: String) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("token", t).apply()
 
