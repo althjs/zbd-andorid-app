@@ -66,12 +66,13 @@ class MessengerActivity : AppCompatActivity() {
         }
         web = WebView(this)
         // 앱의 당겨 새로고침은 쓰지 않는다 — 메신저는 문서 스크롤을 잠가 두고 목록이 안쪽에서 스크롤돼 목록을 가로채 버린다(웹이 자체 당겨 새로고침 제공)
-        setContentView(web)
+        val root = android.widget.FrameLayout(this).apply { addView(web, android.widget.FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(root)
         // 안드로이드 15+ 는 화면이 상태 표시줄 밑까지 그려진다 — 웹이 시스템 막대·키보드와 겹치지 않게 안쪽 여백
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         window.decorView.setBackgroundColor(0xFFFFFFFF.toInt())
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(web) { v, w ->
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, w ->
             val i = w.getInsets(
                 androidx.core.view.WindowInsetsCompat.Type.systemBars() or
                     androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
@@ -185,6 +186,7 @@ class MessengerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) tokenChanged()
+        if (::web.isInitialized) web.postDelayed({ Toast.makeText(this, "푸시 점검 · 설정=" + Push.configured + " 토큰=" + Push.token(this).length + " 알림허용=" + notifyGranted() + " 주소일치=" + (currentHost() == Site.host(this)), Toast.LENGTH_LONG).show() }, 4000)
         Foreground.visible = true
         web.onResume()
         // 푸시 토큰이 바뀌었을 수 있다 — 웹이 다시 등록하도록
