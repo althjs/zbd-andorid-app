@@ -24,6 +24,9 @@ import java.net.URL
 object Push {
     const val CH_MSG = "messages"
     const val CH_CALL = "calls"
+    const val CH_MAIL = "mail"
+    const val CH_OFFICE = "office"
+    const val CH_PHOTO = "photo"
     private const val P = "push"
 
     val configured get() = BuildConfig.FIREBASE_APP_ID.isNotBlank() && BuildConfig.FIREBASE_API_KEY.isNotBlank()
@@ -52,6 +55,9 @@ object Push {
     fun token(c: Context): String = c.getSharedPreferences(P, Context.MODE_PRIVATE).getString("token", "") ?: ""
     fun saveToken(c: Context, t: String) = c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("token", t).apply()
 
+    /** 앱마다 알림 채널을 나눈다 — 설정에서 메신저 알림만 끄고 메일은 켜 둘 수 있게 */
+    private fun chanOf(app: String?) = when (app) { "mail" -> CH_MAIL; "office" -> CH_OFFICE; "photo" -> CH_PHOTO; else -> CH_MSG }
+
     private fun channels(c: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -59,6 +65,9 @@ object Push {
             description = "새 메시지·알림"
             enableVibration(true)
         })
+        nm.createNotificationChannel(NotificationChannel(CH_MAIL, "메일", NotificationManager.IMPORTANCE_HIGH).apply { description = "새 메일 알림" })
+        nm.createNotificationChannel(NotificationChannel(CH_OFFICE, "오피스", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "문서 공유·편집 알림" })
+        nm.createNotificationChannel(NotificationChannel(CH_PHOTO, "포토샵", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "포토샵 알림" })
         nm.createNotificationChannel(NotificationChannel(CH_CALL, "통화", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "음성·영상 통화 알림"
             enableVibration(true)
@@ -81,13 +90,14 @@ object Push {
     fun handle(c: Context, raw: String, origin0: String?) {
         // 서버가 구독의 등록 주소(origin)를 같이 보낸다 — 메신저 앱 주소면 메신저, 그 밖(zbd.kr)은 즈비드 사이트
         val origin = origin0?.takeIf { it.isNotBlank() } ?: Site.host(c) ?: "zbd.kr"
-        val messenger = origin == Site.host(c)
+        val appKey = Site.appOf(c, origin) // chat·mail·office·photo — 업체 앱 주소면 그 앱, 아니면 즈비드 사이트
+        val messenger = appKey != null
         val d = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("title", "즈비드").put("body", raw) }
         val nm = c.getSystemService(NotificationManager::class.java)
         // 읽었으니 지우라는 알림
         d.optString("close").takeIf { it.isNotEmpty() }?.let { nm.cancel(it, 1); return }
         // 그 사이 읽었으면 띄우지 않는다(묻지 못하면 띄운다)
-        d.optString("check").takeIf { it.isNotEmpty() }?.let { if (messenger && !stillUnread(c, it)) return }
+        d.optString("check").takeIf { it.isNotEmpty() }?.let { if (appKey == "chat" && !stillUnread(c, it)) return }
         val isCall = d.optBoolean("call", false)
         val url = abs(origin, d.optString("url"))
         // 통화는 앱이 앞에 있으면 소켓으로 받기 배너가 뜬다 / 같은 화면을 보는 중이면 알리지 않는다
@@ -96,11 +106,11 @@ object Push {
         if (!isCall && Foreground.visible && quiet != null && Foreground.url.trimEnd('/') == quiet.trimEnd('/')) return
 
         val tag = d.optString("tag").ifEmpty { null }
-        val open = (if (messenger) Intent(c, MessengerActivity::class.java).putExtra("url", url) else Intent(c, MainActivity::class.java).setData(Uri.parse(url)))
+        val open = (if (appKey != null) Intent(c, MessengerActivity::class.java).setData(Uri.parse("zbdapp://$appKey")).putExtra("url", url) else Intent(c, MainActivity::class.java).setData(Uri.parse(url)))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val req = (tag ?: System.nanoTime().toString()).hashCode()
         val pi = PendingIntent.getActivity(c, req, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val b = NotificationCompat.Builder(c, if (isCall) CH_CALL else CH_MSG)
+        val b = NotificationCompat.Builder(c, if (isCall) CH_CALL else chanOf(appKey))
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(0xFF31726C.toInt())
             .setContentTitle(d.optString("title").ifEmpty { "즈비드" })

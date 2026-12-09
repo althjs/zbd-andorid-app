@@ -35,6 +35,9 @@ class MessengerActivity : AppCompatActivity() {
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var micWait: ((Boolean) -> Unit)? = null
     private var permReq: PermissionRequest? = null
+    private var appKey = "chat" // 이 화면이 보여 주는 업체 앱(chat·mail·office·photo) — 앱마다 최근 앱 목록에 따로 뜬다
+    private lateinit var tabs: android.widget.LinearLayout
+    private val appHostNow get() = Site.appHost(this, appKey) ?: Site.host(this)
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { list ->
         fileCb?.onReceiveValue(list.toTypedArray())
@@ -58,15 +61,24 @@ class MessengerActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        current = this
-        val base = Site.base(this) ?: run {
+        appKey = appOf(intent)
+        val base = Site.appHost(this, appKey)?.let { "https://$it" } ?: run {
             startActivity(Intent(this, ConnectActivity::class.java))
             finish()
             return
         }
         web = WebView(this)
         // 앱의 당겨 새로고침은 쓰지 않는다 — 메신저는 문서 스크롤을 잠가 두고 목록이 안쪽에서 스크롤돼 목록을 가로채 버린다(웹이 자체 당겨 새로고침 제공)
-        val root = android.widget.FrameLayout(this).apply { addView(web, android.widget.FrameLayout.LayoutParams(-1, -1)) }
+        tabs = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            setBackgroundColor(0xFF173B37.toInt())
+            visibility = View.GONE
+        }
+        val root = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(web, android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(tabs, android.widget.LinearLayout.LayoutParams(-1, (52 * resources.displayMetrics.density).toInt()))
+        }
         setContentView(root)
         // 안드로이드 15+ 는 화면이 상태 표시줄 밑까지 그려진다 — 웹이 시스템 막대·키보드와 겹치지 않게 안쪽 여백
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -117,7 +129,9 @@ class MessengerActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 val u = r.url
                 if (u.scheme == "blob" || u.scheme == "data" || u.scheme == "about") return false
-                if (u.host == Site.host(this@MessengerActivity)) return false
+                val other = Site.appOf(this@MessengerActivity, u.host)
+                if (other == appKey) return false
+                if (other != null) { openApp(this@MessengerActivity, other, u.toString()); return true } // 다른 업체 앱 주소 — 그 앱으로
                 try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
                 return true
             }
@@ -153,7 +167,7 @@ class MessengerActivity : AppCompatActivity() {
 
             // 음성·영상 통화(WebRTC) — 앱의 마이크·카메라 권한을 받은 뒤 웹에 허용
             override fun onPermissionRequest(req: PermissionRequest) {
-                if (Uri.parse(req.origin.toString()).host != Site.host(this@MessengerActivity)) { req.deny(); return }
+                if (!Site.isAppHost(this@MessengerActivity, Uri.parse(req.origin.toString()).host)) { req.deny(); return }
                 val need = mutableListOf<String>()
                 if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in req.resources && !has(Manifest.permission.RECORD_AUDIO)) need += Manifest.permission.RECORD_AUDIO
                 if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in req.resources && !has(Manifest.permission.CAMERA)) need += Manifest.permission.CAMERA
@@ -172,11 +186,18 @@ class MessengerActivity : AppCompatActivity() {
         })
         web.loadUrl(intentUrl(intent) ?: base)
         askNotify()
+        buildTabs()
+    }
+
+    private fun appOf(i: Intent?): String {
+        val d = i?.data
+        if (d?.scheme == "zbdapp" && d.host in Site.apps.keys) return d.host!!
+        return Site.appOf(this, i?.getStringExtra("url")?.let { Uri.parse(it).host }) ?: "chat"
     }
 
     private fun intentUrl(i: Intent?): String? {
         val u = i?.getStringExtra("url") ?: return null
-        return if (Uri.parse(u).host == Site.host(this)) u else null
+        return if (Site.appOf(this, Uri.parse(u).host) == appKey) u else null
     }
 
     override fun onNewIntent(i: Intent) {
@@ -185,8 +206,42 @@ class MessengerActivity : AppCompatActivity() {
         intentUrl(i)?.let { web.loadUrl(it) }
     }
 
+    /** 아래 앱 전환 막대 — 이 업체가 쓰는 앱만(처음엔 메신저·즈비드, 확인되면 메일·오피스·포토샵) */
+    private fun buildTabs() {
+        val known = Site.savedApps(this)
+        renderTabs(known ?: setOf("chat"))
+        if (known != null) return
+        Thread {
+            val ok = Site.apps.keys.filter { it == "chat" || Site.appHost(this, it)?.let { h -> Site.verifyApp(h, it) } == true }.toSet()
+            Site.saveApps(this, ok)
+            runOnUiThread { renderTabs(ok) }
+        }.start()
+    }
+
+    private fun renderTabs(ok: Set<String>) {
+        tabs.removeAllViews()
+        val list = Site.apps.entries.filter { it.key in ok }.map { it.key to it.value.third } + ("zbd" to "즈비드")
+        if (list.size <= 2 && ok.size <= 1) { tabs.visibility = View.GONE; return } // 메신저뿐이면 막대 없이
+        tabs.visibility = View.VISIBLE
+        for ((k, label) in list) {
+            tabs.addView(android.widget.TextView(this).apply {
+                text = label
+                textSize = 13f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(if (k == appKey) 0xFFFFFFFF.toInt() else 0xFF8DB5B0.toInt())
+                if (k == appKey) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setOnClickListener {
+                    if (k == appKey) return@setOnClickListener
+                    if (k == "zbd") startActivity(Intent(this@MessengerActivity, MainActivity::class.java).putExtra("stay", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    else openApp(this@MessengerActivity, k, null)
+                }
+            }, android.widget.LinearLayout.LayoutParams(0, -1, 1f))
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        current = this
         if (::web.isInitialized) tokenChanged()
         Foreground.visible = true
         web.onResume()
@@ -215,7 +270,7 @@ class MessengerActivity : AppCompatActivity() {
     }
     fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
     fun tokenChanged() = js("window.dispatchEvent(new Event('zbd:app-push-token'))")
-    fun reloadPage() { web.loadUrl(Site.base(this) ?: return) }
+    fun reloadPage() { web.loadUrl(Site.appHost(this, appKey)?.let { "https://$it" } ?: return) }
 
     fun changeSite() {
         Site.clear(this)
@@ -234,7 +289,7 @@ class MessengerActivity : AppCompatActivity() {
     }
 
     private fun showOffline() {
-        val host = Site.host(this) ?: ""
+        val host = appHostNow ?: ""
         web.loadDataWithBaseURL(
             "https://$host/",
             """<html><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;background:#173B37;color:#fff;text-align:center;padding:48px 24px">
@@ -247,5 +302,12 @@ class MessengerActivity : AppCompatActivity() {
 
     companion object {
         @Volatile var current: MessengerActivity? = null
+
+        /** 업체 앱 열기 — 앱마다 따로 된 작업(최근 앱 목록에 카드가 따로 뜬다). url 은 그 앱 주소일 때만 쓴다 */
+        fun openApp(c: Context, app: String, url: String?) {
+            val i = Intent(c, MessengerActivity::class.java).setData(Uri.parse("zbdapp://$app")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (url != null) i.putExtra("url", url)
+            c.startActivity(i)
+        }
     }
 }

@@ -77,6 +77,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="kr.zbd.android" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -105,7 +106,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 즈비드 메신저(업체 관리자 메신저) — 같은 앱 안의 두 번째 진입점(런처 아이콘 별도) -->
+        <!-- 업체 연결 화면 — 런처 아이콘은 즈비드 하나, 여기는 바로가기·딥링크로만 -->
         <activity
             android:name=".ConnectActivity"
             android:exported="true"
@@ -126,22 +127,10 @@
                 <data android:scheme="https" android:host="zbd.kr" android:pathPrefix="/app/c" />
             </intent-filter>
         </activity>
-        <activity-alias
-            android:name=".MessengerLauncher"
-            android:targetActivity=".ConnectActivity"
-            android:label="즈비드 메신저"
-            android:icon="@drawable/ic_messenger_launcher"
-            android:roundIcon="@drawable/ic_messenger_launcher_round"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <activity
             android:name=".MessengerActivity"
             android:exported="false"
-            android:launchMode="singleTask"
+            android:documentLaunchMode="intoExisting"
             android:theme="@style/Theme.ZBD.Messenger"
             android:windowSoftInputMode="adjustResize"
             android:showWhenLocked="true"

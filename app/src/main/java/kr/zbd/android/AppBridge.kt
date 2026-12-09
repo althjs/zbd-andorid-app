@@ -21,7 +21,7 @@ class AppBridge(private val a: MessengerActivity) {
     private var rec: SpeechRecognizer? = null
     private var recId = 0
 
-    private fun trusted(): Boolean = a.currentHost() == Site.host(a)
+    private fun trusted(): Boolean = Site.isAppHost(a, a.currentHost())
 
     // ── 음성 읽기(기기 TTS — 서버·Google 을 쓰지 않아 요금이 없다) ──
     private var tts: TextToSpeech? = null

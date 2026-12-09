@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">즈비드</string>
+    <string name="sc_chat">메신저</string>
+    <string name="sc_chat_long">즈비드 메신저</string>
+    <string name="sc_mail">메일</string>
+    <string name="sc_mail_long">즈비드 메일</string>
+    <string name="sc_office">오피스</string>
+    <string name="sc_office_long">즈비드 오피스</string>
+    <string name="sc_photo">포토샵</string>
+    <string name="sc_photo_long">즈비드 포토샵</string>
 </resources>
