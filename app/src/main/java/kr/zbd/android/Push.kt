@@ -123,7 +123,8 @@ object Push {
             if (origin == Site.host(c) || origin.substringAfter('.') == base || u.contains("/messenger") || u.contains("room=")) appKey = "chat"
         }
         // 푸시 구독은 기기 하나에 한 번(등록한 앱 주소 하나)이라 origin 만으론 어느 앱 알림인지 모른다 — 알림의 주소(경로)가 알려 준다
-        pathApp(d0?.optString("url").orEmpty())?.let { if (Site.appHost(c, it) != null) appKey = it }
+        val byPath = pathApp(d0?.optString("url").orEmpty())
+        if (byPath != null && Site.appHost(c, byPath) != null) appKey = byPath
         val messenger = appKey != null
         val d = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("title", "즈비드").put("body", raw) }
         val nm = c.getSystemService(NotificationManager::class.java)
