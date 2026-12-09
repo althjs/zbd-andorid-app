@@ -605,7 +605,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     else -> {
                         // 마지막으로 닫히기 전에는 홈(라이프) 화면을 한 번 보여 준다
-                        if (!homeShown) {
+                        val curPath = try { android.net.Uri.parse(webView.url ?: "").path?.trimEnd('/') ?: "" } catch (_: Exception) { "" }
+                        if (!homeShown && curPath != "/life" && curPath != "") {
                             homeShown = true
                             clearHistoryPending = true
                             webView.loadUrl("https://zbd.kr/life")

@@ -35,6 +35,15 @@ class MessengerActivity : AppCompatActivity() {
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var homeShown = false
     private var clearHistoryPending = false
+    private var homePath: String? = null // 첫 화면을 불러온 뒤 실제로 도착한 경로(앱마다 /admin/mail 등으로 넘어간다)
+
+    /** 지금 이미 앱의 첫 화면(목록)이면 다시 불러오지 않고 바로 뒤로 보낸다 */
+    private fun atHome(): Boolean {
+        val u = try { Uri.parse(web.url ?: return false) } catch (_: Exception) { return false }
+        if (!u.query.isNullOrEmpty()) return false
+        val p = (u.path ?: "").trimEnd('/')
+        return p == (homePath ?: "") || p == "" || p in setOf("/admin/messenger", "/admin/mail", "/admin/office", "/admin/photoshop")
+    }
     private var micWait: ((Boolean) -> Unit)? = null
     private var permReq: PermissionRequest? = null
     private var appKey = "chat" // 이 화면이 보여 주는 업체 앱(chat·mail·office·photo) — 앱마다 최근 앱 목록에 따로 뜬다
@@ -146,7 +155,7 @@ class MessengerActivity : AppCompatActivity() {
 
             override fun onPageFinished(v: WebView, url: String) {
                 android.webkit.CookieManager.getInstance().flush()
-                if (clearHistoryPending) { clearHistoryPending = false; v.clearHistory() } else if (v.canGoBack()) homeShown = false
+                if (clearHistoryPending) { clearHistoryPending = false; v.clearHistory(); homePath = try { Uri.parse(url).path?.trimEnd('/') } catch (_: Exception) { null } } else if (v.canGoBack()) homeShown = false
                 currentHost()
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null); v.evaluateJavascript(AppBridge.HIDE_BELL, null)
             }
@@ -186,7 +195,7 @@ class MessengerActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (web.canGoBack()) web.goBack()
-                else if (!homeShown) { // 마지막으로 닫히기 전에는 목록(앱 첫 화면)을 한 번 보여 준다
+                else if (!homeShown && !atHome()) { // 마지막으로 닫히기 전에는 목록(앱 첫 화면)을 한 번 보여 준다
                     homeShown = true; clearHistoryPending = true; web.loadUrl(base)
                 } else moveTaskToBack(true)
             }
