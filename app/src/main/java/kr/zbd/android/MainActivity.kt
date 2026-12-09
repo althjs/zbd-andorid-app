@@ -62,6 +62,8 @@ class MainActivity : AppCompatActivity() {
     lateinit var webView: WebView
     private var homeShown = false
     private var clearHistoryPending = false
+    private var homeRecordPending = false
+    private var homePath: String? = null
     // 당겨서 새로고침(Pull to Refresh) 기능을 위한 레이아웃
     private lateinit var swipeRefreshLayout: SwipeRefreshLayout
     // 파일 업로드 콜백 (웹에서 파일 업로드 시 사용)
@@ -409,6 +411,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(AppBridge.HIDE_BELL, null)
+                // 처음 열린 기본 화면(/life 가 다른 경로로 넘어갈 수 있다)을 홈으로 기억 — 안 그러면 첫 뒤로가기가 홈을 다시 불러 깜빡이고 두 번 눌러야 한다
+                if (homeRecordPending) { homeRecordPending = false; homePath = try { android.net.Uri.parse(url ?: "").path?.trimEnd('/') } catch (_: Exception) { null } }
                 if (clearHistoryPending) { clearHistoryPending = false; view?.clearHistory() }
                 else if (view?.canGoBack() == true) homeShown = false
                 android.webkit.CookieManager.getInstance().flush()
@@ -580,6 +584,7 @@ class MainActivity : AppCompatActivity() {
 
         // Load the initial URL if not from a deep link
         if (intent?.data == null) {
+            homeRecordPending = true
             webView.loadUrl("https://zbd.kr/life")
         }
         
@@ -606,7 +611,7 @@ class MainActivity : AppCompatActivity() {
                     else -> {
                         // 마지막으로 닫히기 전에는 홈(라이프) 화면을 한 번 보여 준다
                         val curPath = try { android.net.Uri.parse(webView.url ?: "").path?.trimEnd('/') ?: "" } catch (_: Exception) { "" }
-                        if (!homeShown && curPath != "/life" && curPath != "") {
+                        if (!homeShown && curPath != "/life" && curPath != "" && curPath != homePath) {
                             homeShown = true
                             clearHistoryPending = true
                             webView.loadUrl("https://zbd.kr/life")
