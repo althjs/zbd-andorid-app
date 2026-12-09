@@ -166,9 +166,27 @@ class SettingsActivity : AppCompatActivity() {
         val icon = Shortcuts.icons[k]?.let { android.graphics.drawable.Icon.createWithResource(this, it) }
             ?: android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon)
         val info = ShortcutInfo.Builder(this, "pin_${k}_${System.currentTimeMillis()}").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
-        // 같은 id 로 다시 요청하면 런처가 대기 중인 앞 요청으로 보고 무시한다 → 매번 새 id
-        val ok = try { sm.requestPinShortcut(info, null) } catch (e: Exception) { false }
-        if (!ok) Toast.makeText(this, "홈 화면 추가를 시작하지 못했어요. 다시 눌러 주세요", Toast.LENGTH_SHORT).show()
+        // 런처가 실제로 추가했을 때만 오는 신호 — 안 오면 런처가 요청을 삼킨 것
+        val action = "kr.zbd.android.PIN_DONE"
+        var done = false
+        val rcv = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: Intent?) {
+                done = true
+                Toast.makeText(this@SettingsActivity, "홈 화면에 추가했어요", Toast.LENGTH_SHORT).show()
+                try { unregisterReceiver(this) } catch (_: Exception) {}
+            }
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(rcv, android.content.IntentFilter(action), RECEIVER_NOT_EXPORTED)
+            else registerReceiver(rcv, android.content.IntentFilter(action))
+        } catch (_: Exception) {}
+        val cb = android.app.PendingIntent.getBroadcast(this, 0, Intent(action).setPackage(packageName), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
+        val ok = try { sm.requestPinShortcut(info, cb.intentSender) } catch (e: Exception) { false }
+        if (!ok) { Toast.makeText(this, "홈 화면 추가를 시작하지 못했어요. 다시 눌러 주세요", Toast.LENGTH_SHORT).show(); try { unregisterReceiver(rcv) } catch (_: Exception) {}; return }
+        // 추가 창이 안 떴거나 허용하지 않았으면 안내(허용 중이면 신호가 와서 안 뜸)
+        list.postDelayed({
+            if (!done && !isFinishing) Toast.makeText(this, "추가 창이 안 보이면 런처가 막은 거예요. 앱 아이콘을 길게 눌러 위젯/바로가기에서 추가하거나 설정 > 앱 > 홈 화면 바로가기 권한을 확인해 주세요", Toast.LENGTH_LONG).show()
+        }, 6000)
     }
 
     private fun title(t: String) = TextView(this).apply { text = t; textSize = 24f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF173B37.toInt()); setPadding(dp(16), dp(20), dp(16), dp(4)) }
