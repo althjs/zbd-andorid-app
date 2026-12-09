@@ -29,13 +29,14 @@ object Shortcuts {
                 }.toSet().also { Site.saveApps(ctx, it) }
                 val list = listOf("chat","talk","mail","office","photo").filter { it in ok && it in Site.apps }.take(4).mapIndexed { i, app ->
                     val (s, l) = labels[app] ?: (app to app)
-                    ShortcutInfo.Builder(ctx, "app_$app")
+                    ShortcutInfo.Builder(ctx, "app_${i + 1}_$app")
                         .setShortLabel(s).setLongLabel(l)
                         .setIcon(Icon.createWithResource(ctx, icons[app] ?: R.drawable.ic_sc_chat))
                         .setRank(i)
                         .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse("zbdapp://$app")).setClassName(ctx, "kr.zbd.android.MessengerActivity"))
                         .build()
                 }
+                sm.removeAllDynamicShortcuts()
                 sm.dynamicShortcuts = list
             } catch (_: Exception) {}
         }.start()
