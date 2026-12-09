@@ -73,6 +73,7 @@ class MessengerActivity : AppCompatActivity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         appKey = appOf(intent)
+        applyTask()
         val base = Site.appHost(this, appKey)?.let { "https://$it" } ?: run {
             startActivity(Intent(this, ConnectActivity::class.java))
             finish()
@@ -213,6 +214,16 @@ class MessengerActivity : AppCompatActivity() {
         return Site.appOf(this, i?.getStringExtra("url")?.let { Uri.parse(it).host }) ?: "chat"
     }
 
+    /** 최근 앱 목록에 이 앱의 이름·아이콘으로 보이게(앱마다 따로 뜨는 화면이라) */
+    private fun applyTask() {
+        try {
+            val bmp = Shortcuts.icons[appKey]?.let { android.graphics.BitmapFactory.decodeResource(resources, it) } ?: return
+            val label = Shortcuts.labels[appKey]?.second ?: "즈비드"
+            if (android.os.Build.VERSION.SDK_INT >= 28) setTaskDescription(android.app.ActivityManager.TaskDescription(label, bmp, 0xFF173B37.toInt()))
+            else @Suppress("DEPRECATION") setTaskDescription(android.app.ActivityManager.TaskDescription(label, bmp))
+        } catch (_: Exception) {}
+    }
+
     private fun intentUrl(i: Intent?): String? {
         val u = i?.getStringExtra("url") ?: return null
         return if (Site.appOf(this, Uri.parse(u).host) == appKey) u else null
@@ -226,6 +237,7 @@ class MessengerActivity : AppCompatActivity() {
         if (k != appKey) {
             val home = Site.appHost(this, k)?.let { "https://$it" } ?: return
             appKey = k
+            applyTask()
             web.loadUrl(i.getStringExtra("url")?.takeIf { Site.appOf(this, Uri.parse(it).host) == k } ?: home)
             return
         }

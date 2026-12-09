@@ -91,6 +91,19 @@ object Push {
         })
     }
 
+    /** 알림 주소(경로) → 앱 키. 모르면 null */
+    private fun pathApp(u: String): String? {
+        val p = try { URL(URL("https://x/"), u).path } catch (_: Exception) { return null }
+        return when {
+            p.startsWith("/admin/mail") -> "mail"
+            p.startsWith("/admin/office") -> "office"
+            p.startsWith("/admin/photoshop") -> "photo"
+            p.startsWith("/admin/messenger") -> "chat"
+            p == "/talk" || p.startsWith("/talk/") -> "talk"
+            else -> null
+        }
+    }
+
     private fun abs(origin: String, u: String?): String? {
         val b = "https://$origin"
         if (u.isNullOrBlank()) return "$b/"
@@ -109,6 +122,8 @@ object Push {
             val u = d0?.optString("url").orEmpty()
             if (origin == Site.host(c) || origin.substringAfter('.') == base || u.contains("/messenger") || u.contains("room=")) appKey = "chat"
         }
+        // 푸시 구독은 기기 하나에 한 번(등록한 앱 주소 하나)이라 origin 만으론 어느 앱 알림인지 모른다 — 알림의 주소(경로)가 알려 준다
+        pathApp(d0?.optString("url").orEmpty())?.let { if (Site.appHost(c, it) != null) appKey = it }
         val messenger = appKey != null
         val d = try { JSONObject(raw) } catch (_: Exception) { JSONObject().put("title", "즈비드").put("body", raw) }
         val nm = c.getSystemService(NotificationManager::class.java)
