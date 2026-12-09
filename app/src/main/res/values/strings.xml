@@ -8,4 +8,6 @@
     <string name="sc_office_long">즈비드 오피스</string>
     <string name="sc_photo">포토샵</string>
     <string name="sc_photo_long">즈비드 포토샵</string>
+    <string name="sc_settings_short">설정</string>
+    <string name="sc_settings_long">즈비드 설정</string>
 </resources>

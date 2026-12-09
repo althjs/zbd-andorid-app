@@ -41,14 +41,8 @@ object Shortcuts {
         val ctx = c.applicationContext
         try {
             val sm = ctx.getSystemService(ShortcutManager::class.java) ?: return
-            val s = ShortcutInfo.Builder(ctx, "settings")
-                .setShortLabel("설정").setLongLabel("즈비드 설정")
-                .setIcon(gearIcon(ctx))
-                .setRank(0)
-                .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse("zbdapp://settings")).setClassName(ctx, "kr.zbd.android.SettingsActivity"))
-                .build()
+            // 설정 바로가기는 정적(res/xml/shortcuts.xml) — 설치 직후 한 번도 안 열어도 보인다. 옛 동적 바로가기만 정리.
             sm.removeAllDynamicShortcuts()
-            sm.dynamicShortcuts = listOf(s)
         } catch (_: Exception) {}
     }
 }
