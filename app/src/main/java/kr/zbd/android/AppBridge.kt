@@ -184,6 +184,11 @@ class UserAppBridge(private val a: MainActivity) {
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    // ── 연락처로 초대(친구 초대 문자) ──
+    @JavascriptInterface fun inviteContact(text: String) { if (trusted()) a.runOnUiThread { a.startInvite(text) } }
+    /** 초대 링크로 설치했을 때 받은 코드(없으면 빈 값) */
+    @JavascriptInterface fun inviteCode(): String = if (trusted()) (a.getSharedPreferences("zbd_invite", 0).getString("code", "") ?: "") else ""
+    @JavascriptInterface fun inviteClear() { if (trusted()) a.getSharedPreferences("zbd_invite", 0).edit().remove("code").apply() }
     @JavascriptInterface fun pushToken(): String = if (trusted()) Push.tokenWait(a) else ""
     @JavascriptInterface fun pushConfigured(): Boolean = Push.configured
     @JavascriptInterface fun notifyGranted(): Boolean =

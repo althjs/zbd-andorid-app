@@ -576,6 +576,7 @@ class MainActivity : AppCompatActivity() {
         SettingsFab.sync(this)
         // Handle the intent that started the activity (for deep links)
         handleIntent(intent)
+        checkInviteReferrer()
 
         // Load the initial URL if not from a deep link
         if (intent?.data == null) {
@@ -853,6 +854,67 @@ class MainActivity : AppCompatActivity() {
         } catch (ex: IOException) {
             Log.e("MainActivity", "Error creating image file", ex)
             null
+        }
+    }
+
+    // ── 연락처로 초대: 연락처 선택 창(권한 없이 고른 한 사람 번호만) → 문자 앱에 초대 문구를 채워 연다 ──
+    private var inviteText = ""
+    private val contactLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        try {
+            val uri = result.data?.data
+            if (result.resultCode == Activity.RESULT_OK && uri != null) {
+                var number = ""
+                contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) number = c.getString(0) ?: ""
+                }
+                if (number.isNotBlank()) {
+                    val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)))
+                    sms.putExtra("sms_body", inviteText)
+                    startActivity(sms)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("MainActivity", "초대 문자 열기 실패", e)
+            android.widget.Toast.makeText(this, "문자 앱을 열지 못했어요", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startInvite(text: String) {
+        inviteText = text.take(500)
+        try {
+            contactLauncher.launch(Intent(Intent.ACTION_PICK, android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "연락처를 열지 못했어요", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 초대 링크로 처음 설치했으면 플레이스토어 설치 리퍼러(invite=코드)에 초대 코드가 있다 — 한 번만 읽어 저장하고 화면에 알린다 */
+    private fun checkInviteReferrer() {
+        val pr = getSharedPreferences("zbd_invite", MODE_PRIVATE)
+        if (pr.getBoolean("checked", false)) return
+        pr.edit().putBoolean("checked", true).apply()
+        try {
+            val cl = com.android.installreferrer.api.InstallReferrerClient.newBuilder(this).build()
+            cl.startConnection(object : com.android.installreferrer.api.InstallReferrerStateListener {
+                override fun onInstallReferrerSetupFinished(code: Int) {
+                    try {
+                        if (code == com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse.OK) {
+                            val ref = cl.installReferrer.installReferrer ?: ""
+                            val inv = Uri.parse("x://r?$ref").getQueryParameter("invite")
+                            if (!inv.isNullOrBlank() && inv.length <= 24) {
+                                pr.edit().putString("code", inv).apply()
+                                runOnUiThread { webView.evaluateJavascript("window.dispatchEvent(new Event('zbd:invite'))", null) }
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                    cl.endConnection()
+                }
+                override fun onInstallReferrerServiceDisconnected() {}
+            })
+        } catch (_: Exception) {
         }
     }
 

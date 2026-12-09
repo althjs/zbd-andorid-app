@@ -82,6 +82,15 @@
                     android:host="zbd.kr"
                     android:pathPrefix="/service/auth/google_callback_app" />
             </intent-filter>
+            <!-- 친구 초대 링크 https://zbd.kr/i/코드 — 앱이 깔려 있으면 앱에서 연다 -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https"
+                    android:host="zbd.kr"
+                    android:pathPrefix="/i/" />
+            </intent-filter>
             <!-- 카카오 로그인 콜백 intent-filter 추가 -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
