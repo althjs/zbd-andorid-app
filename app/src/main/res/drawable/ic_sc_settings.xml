@@ -3,5 +3,7 @@
     <item>
         <shape android:shape="oval"><solid android:color="#173B37" /></shape>
     </item>
-    <item android:drawable="@drawable/ic_gear" android:insetLeft="24dp" android:insetTop="24dp" android:insetRight="24dp" android:insetBottom="24dp" />
+    <item>
+        <inset android:drawable="@drawable/ic_gear" android:inset="25%" />
+    </item>
 </layer-list>
