@@ -6,6 +6,9 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,6 +22,43 @@ class AppBridge(private val a: MessengerActivity) {
     private var recId = 0
 
     private fun trusted(): Boolean = a.currentHost() == Site.host(a)
+
+    // ── 음성 읽기(기기 TTS — 서버·Google 을 쓰지 않아 요금이 없다) ──
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val ttsWait = mutableListOf<() -> Unit>()
+
+    private fun ttsInit(run: () -> Unit) {
+        if (ttsReady) { run(); return }
+        ttsWait += run
+        if (tts != null) return
+        tts = TextToSpeech(a.applicationContext) { st ->
+            if (st == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(u: String?) {}
+                    override fun onDone(u: String?) { a.js("window.__zbdTTS&&window.__zbdTTS(${u ?: 0},'end')") }
+                    @Deprecated("old") override fun onError(u: String?) { a.js("window.__zbdTTS&&window.__zbdTTS(${u ?: 0},'end')") }
+                })
+                val w = ttsWait.toList(); ttsWait.clear(); w.forEach { it() }
+            } else { ttsWait.clear(); tts = null }
+        }
+    }
+
+    @JavascriptInterface fun ttsSpeak(id: Int, text: String, lang: String, rate: Float, pitch: Float) {
+        if (!trusted()) return
+        a.runOnUiThread {
+            ttsInit {
+                val t = tts ?: return@ttsInit
+                t.language = Locale.forLanguageTag(lang)
+                t.setSpeechRate(rate.coerceIn(0.3f, 3f))
+                t.setPitch(pitch.coerceIn(0.3f, 2f))
+                t.speak(text, TextToSpeech.QUEUE_ADD, null, id.toString())
+            }
+        }
+    }
+
+    @JavascriptInterface fun ttsStop() { a.runOnUiThread { try { tts?.stop() } catch (_: Exception) {} } }
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
@@ -87,6 +127,7 @@ class AppBridge(private val a: MessengerActivity) {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         )
     }
 
@@ -108,6 +149,13 @@ class AppBridge(private val a: MessengerActivity) {
     companion object {
         /** 페이지가 열릴 때마다 넣는 스크립트 — 표준 SpeechRecognition 모양으로 앱 음성 인식을 연결 */
         const val SPEECH_SHIM = """(function(){
+if(window.ZbdApp&&ZbdApp.ttsSpeak&&!window.speechSynthesis&&!window.__zbdTTSInit){window.__zbdTTSInit=1;var tl={},tn=0;
+function U(t){this.text=t;this.lang='ko-KR';this.rate=1;this.pitch=1;this.volume=1;}
+window.SpeechSynthesisUtterance=U;
+window.speechSynthesis={speaking:false,getVoices:function(){return[];},addEventListener:function(){},removeEventListener:function(){},
+speak:function(u){var i=++tn;tl[i]=u;ZbdApp.ttsSpeak(i,u.text,u.lang||'ko-KR',u.rate||1,u.pitch||1);},
+cancel:function(){tl={};ZbdApp.ttsStop();},pause:function(){},resume:function(){}};
+window.__zbdTTS=function(i,ev){var u=tl[i];if(!u)return;delete tl[i];u.onend&&u.onend({});};}
 if(window.__zbdSRInit||!window.ZbdApp||!ZbdApp.speechAvailable())return;window.__zbdSRInit=1;
 var live={},seq=0;
 function SR(){this.lang='ko-KR';this.continuous=false;this.interimResults=false;this.maxAlternatives=1;this._id=0;}
