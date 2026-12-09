@@ -42,7 +42,7 @@ class MessengerActivity : AppCompatActivity() {
         val u = try { Uri.parse(web.url ?: return false) } catch (_: Exception) { return false }
         if (!u.query.isNullOrEmpty()) return false
         val p = (u.path ?: "").trimEnd('/')
-        return p == (homePath ?: "") || p == "" || p in setOf("/admin/messenger", "/admin/mail", "/admin/office", "/admin/photoshop")
+        return p == (homePath ?: "") || p == "" || p in setOf("/admin/messenger", "/admin/mail", "/admin/office", "/admin/photoshop", "/talk")
     }
     private var micWait: ((Boolean) -> Unit)? = null
     private var permReq: PermissionRequest? = null
@@ -157,6 +157,8 @@ class MessengerActivity : AppCompatActivity() {
             override fun onPageFinished(v: WebView, url: String) {
                 android.webkit.CookieManager.getInstance().flush()
                 if (clearHistoryPending) { clearHistoryPending = false; v.clearHistory(); homePath = try { Uri.parse(url).path?.trimEnd('/') } catch (_: Exception) { null } } else if (v.canGoBack()) homeShown = false
+                // 처음 열린 화면이 앱 첫 화면(쿼리 없는 경로)이면 그 경로를 첫 화면으로 기억 — 안 그러면 첫 뒤로가기가 첫 화면을 다시 불러 깜빡이고 두 번 눌러야 닫힌다
+                if (homePath == null) { val u = Uri.parse(url); if (u.query.isNullOrEmpty() && u.host?.let { Site.appOf(this@MessengerActivity, it) } == appKey) homePath = (u.path ?: "").trimEnd('/') }
                 currentHost()
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null); v.evaluateJavascript(AppBridge.HIDE_BELL, null)
             }
