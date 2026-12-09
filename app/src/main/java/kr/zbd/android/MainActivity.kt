@@ -87,7 +87,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val CAMERA_PERMISSION_REQUEST_CODE = 100
-        private const val STORAGE_PERMISSION_REQUEST_CODE = 101
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -297,20 +296,7 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
 
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
-                        Log.d("MainActivity", "Requesting media permission (Android 13+)")
-                        ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO), STORAGE_PERMISSION_REQUEST_CODE)
-                        return true
-                    }
-                } else {
-                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                        Log.d("MainActivity", "Requesting storage permission")
-                        ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), STORAGE_PERMISSION_REQUEST_CODE)
-                        return true
-                    }
-                }
-
+                // 사진/동영상은 시스템 선택기(ACTION_GET_CONTENT)로 받는다 — 저장소·미디어 권한 불필요(Play 정책)
                 Log.d("MainActivity", "All permissions granted, starting file chooser")
                 startFileChooser(showCameraOption)
                 return true
@@ -922,7 +908,7 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
-            CAMERA_PERMISSION_REQUEST_CODE, STORAGE_PERMISSION_REQUEST_CODE -> {
+            CAMERA_PERMISSION_REQUEST_CODE -> {
                 if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     startFileChooser(true)
                 } else {
