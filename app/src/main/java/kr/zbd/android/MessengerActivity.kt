@@ -186,6 +186,7 @@ class MessengerActivity : AppCompatActivity() {
         })
         web.loadUrl(intentUrl(intent) ?: base)
         askNotify()
+        SettingsFab.sync(this)
         tabs.visibility = View.GONE // 하단 앱 선택 막대는 쓰지 않는다(길게 눌러 바로가기로 선택)
         Shortcuts.refresh(this)
     }
@@ -243,6 +244,7 @@ class MessengerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         current = this
+        SettingsFab.sync(this)
         if (::web.isInitialized) tokenChanged()
         Foreground.visible = true
         web.onResume()

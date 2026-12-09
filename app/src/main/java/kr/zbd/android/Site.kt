@@ -85,4 +85,22 @@ object Site {
     } catch (e: Exception) {
         false
     }
+
+    /** 이 업체가 쓰는 앱 키 목록 — 저장된 게 있으면 그대로, 없으면 확인해서(네트워크 — 백그라운드에서) */
+    fun usableApps(c: Context, force: Boolean = false): List<String> {
+        var ok = if (force) null else savedApps(c)
+        if (ok == null) {
+            ok = apps.keys.filter { it == "chat" || appHost(c, it)?.let { h -> verifyApp(h, it) } == true }.toSet()
+            saveApps(c, ok)
+        }
+        return listOf("chat", "talk", "mail", "office", "photo").filter { it in ok && it in apps }
+    }
+
+    private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** 아이콘을 눌렀을 때 먼저 열 앱(zbd = 즈비드 홈) */
+    fun defaultApp(c: Context): String = prefs(c).getString("defApp", "zbd") ?: "zbd"
+    fun setDefaultApp(c: Context, k: String) = prefs(c).edit().putString("defApp", k).apply()
+    /** 각 앱 화면 오른쪽 아래에 설정 아이콘을 띄울지 */
+    fun floatingOn(c: Context): Boolean = prefs(c).getBoolean("floating", false)
+    fun setFloating(c: Context, v: Boolean) = prefs(c).edit().putBoolean("floating", v).apply()
 }

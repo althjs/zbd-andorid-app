@@ -1,0 +1,148 @@
+package kr.zbd.android
+
+import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+
+/** 네이티브 설정 — 사용 중인 앱 목록·기본 실행 앱·앱 실행/홈 화면 추가·설정 아이콘 플로팅 */
+class SettingsActivity : AppCompatActivity() {
+    private lateinit var list: LinearLayout
+    private val radios = LinkedHashMap<String, RadioButton>()
+    private var busy = false
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+        window.decorView.setBackgroundColor(0xFFF6F8F8.toInt())
+        if (Site.host(this) == null) { startActivity(Intent(this, ConnectActivity::class.java)); finish(); return }
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
+        setContentView(scroll)
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, w ->
+            val i = w.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(i.left, i.top, i.right, i.bottom); WindowInsetsCompat.CONSUMED
+        }
+
+        root.addView(title("설정"))
+        root.addView(note("연결된 업체: ${Site.host(this)?.substringAfter('.') ?: ""}"))
+
+        root.addView(section("사용 중인 앱 · 기본 앱"))
+        root.addView(note("라디오를 고르면 즈비드 아이콘을 눌렀을 때 그 앱이 먼저 열려요."))
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(list)
+        renderRows(listOf("chat"), "확인 중…")
+        Thread {
+            val ok = Site.usableApps(this)
+            runOnUiThread { renderRows(ok, null) }
+        }.start()
+        root.addView(Button(this).apply {
+            text = "앱 목록 새로 확인"
+            setOnClickListener {
+                if (busy) return@setOnClickListener
+                busy = true
+                Toast.makeText(context, "확인 중…", Toast.LENGTH_SHORT).show()
+                Thread {
+                    val ok = Site.usableApps(this@SettingsActivity, true)
+                    runOnUiThread { busy = false; renderRows(ok, null) }
+                }.start()
+            }
+        }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(16), dp(4), 0, 0) })
+
+        root.addView(section("화면"))
+        root.addView(Switch(this).apply {
+            text = "각 앱 오른쪽 아래에 설정 아이콘 표시"
+            textSize = 15f
+            isChecked = Site.floatingOn(this@SettingsActivity)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setOnCheckedChangeListener { _, v -> Site.setFloating(this@SettingsActivity, v); SettingsFab.sync(this@SettingsActivity) }
+        })
+
+        root.addView(section("업체"))
+        root.addView(Button(this).apply {
+            text = "업체 변경"
+            setOnClickListener {
+                Site.clear(this@SettingsActivity)
+                startActivity(Intent(this@SettingsActivity, ConnectActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+                finish()
+            }
+        }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(16), 0, 0, dp(24)) })
+        Shortcuts.refresh(this)
+    }
+
+    private fun renderRows(ok: List<String>, hint: String?) {
+        list.removeAllViews()
+        radios.clear()
+        val def = Site.defaultApp(this)
+        val keys = listOf("zbd") + ok
+        for (k in keys) {
+            val name = Shortcuts.labels[k]?.first ?: k
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundColor(0xFFFFFFFF.toInt())
+                setPadding(dp(12), dp(4), dp(8), dp(4))
+            }
+            val rb = RadioButton(this).apply {
+                text = name
+                textSize = 16f
+                isChecked = k == (if (def in keys) def else "zbd")
+                setOnClickListener { pick(k) }
+            }
+            radios[k] = rb
+            row.addView(rb, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(small("열기") { openApp(k) })
+            row.addView(small("홈에 추가") { pin(k) })
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(1) })
+        }
+        if (hint != null) list.addView(note(hint))
+    }
+
+    private fun pick(k: String) {
+        Site.setDefaultApp(this, k)
+        radios.forEach { (key, r) -> r.isChecked = key == k }
+        Toast.makeText(this, (Shortcuts.labels[k]?.first ?: k) + " 을(를) 기본 앱으로", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openApp(k: String) {
+        if (k == "zbd") startActivity(Intent(this, MainActivity::class.java).putExtra("stay", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        else MessengerActivity.openApp(this, k, null)
+    }
+
+    /** 앱 하나를 홈 화면 아이콘으로 */
+    private fun pin(k: String) {
+        val sm = getSystemService(ShortcutManager::class.java)
+        if (sm == null || !sm.isRequestPinShortcutSupported) { Toast.makeText(this, "이 런처는 홈 화면 추가를 지원하지 않아요", Toast.LENGTH_SHORT).show(); return }
+        val (s, l) = Shortcuts.labels[k] ?: (k to k)
+        val intent = if (k == "zbd") Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("stay", true)
+        else Intent(Intent.ACTION_VIEW, Uri.parse("zbdapp://$k")).setClassName(this, "kr.zbd.android.MessengerActivity")
+        val icon = Shortcuts.icons[k]?.let { android.graphics.drawable.Icon.createWithResource(this, it) }
+            ?: android.graphics.drawable.Icon.createWithResource(this, applicationInfo.icon)
+        val info = ShortcutInfo.Builder(this, "pin_$k").setShortLabel(s).setLongLabel(l).setIcon(icon).setIntent(intent).build()
+        sm.requestPinShortcut(info, null)
+    }
+
+    private fun title(t: String) = TextView(this).apply { text = t; textSize = 24f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF173B37.toInt()); setPadding(dp(16), dp(20), dp(16), dp(4)) }
+    private fun section(t: String) = TextView(this).apply { text = t; textSize = 14f; setTypeface(typeface, Typeface.BOLD); setTextColor(0xFF4F6F6B.toInt()); setPadding(dp(16), dp(20), dp(16), dp(6)) }
+    private fun note(t: String) = TextView(this).apply { text = t; textSize = 13f; setTextColor(0xFF7A8F8C.toInt()); setPadding(dp(16), dp(2), dp(16), dp(6)) }
+    private fun small(t: String, f: () -> Unit) = Button(this, null, android.R.attr.borderlessButtonStyle).apply { text = t; textSize = 13f; setOnClickListener { f() } }
+}

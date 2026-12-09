@@ -127,6 +127,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.ZBD.Messenger" />
+        <activity
             android:name=".MessengerActivity"
             android:exported="false"
             android:documentLaunchMode="intoExisting"

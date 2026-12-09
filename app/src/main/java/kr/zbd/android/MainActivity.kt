@@ -94,6 +94,14 @@ class MainActivity : AppCompatActivity() {
 
         super.onCreate(savedInstanceState)
         Shortcuts.refresh(this)
+        // 설정에서 즈비드 말고 다른 앱을 기본으로 골랐으면 런처 아이콘을 눌렀을 때 그 앱으로
+        val def = Site.defaultApp(this)
+        if (def != "zbd" && Site.appHost(this, def) != null && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !intent.getBooleanExtra("stay", false)) {
+            isWebViewReady = true
+            MessengerActivity.openApp(this, def, null)
+            finish()
+            return
+        }
 
         // Android 15 이상에서 엣지-투-엣지 레이아웃 적용
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -560,6 +568,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        SettingsFab.sync(this)
         // Handle the intent that started the activity (for deep links)
         handleIntent(intent)
 
@@ -600,6 +609,11 @@ class MainActivity : AppCompatActivity() {
 
         // Setup connectivity monitor
         setupConnectivityMonitor()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) SettingsFab.sync(this)
     }
 
     override fun onDestroy() {
