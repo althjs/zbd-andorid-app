@@ -130,8 +130,8 @@
             android:name=".MessengerLauncher"
             android:targetActivity=".ConnectActivity"
             android:label="즈비드 메신저"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@drawable/ic_messenger_launcher"
+            android:roundIcon="@drawable/ic_messenger_launcher_round"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
