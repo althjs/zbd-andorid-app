@@ -124,16 +124,18 @@ class MessengerActivity : AppCompatActivity() {
 
             override fun onPageStarted(v: WebView, url: String, f: Bitmap?) {
                 Foreground.url = url
+                currentHost()
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
             }
 
             override fun onPageFinished(v: WebView, url: String) {
-                
+                currentHost()
                 v.evaluateJavascript(AppBridge.SPEECH_SHIM, null)
             }
 
             override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) {
                 Foreground.url = url
+                currentHost()
             }
 
             override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
@@ -186,7 +188,6 @@ class MessengerActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) tokenChanged()
-        if (::web.isInitialized) web.postDelayed({ Toast.makeText(this, "푸시 점검 · 설정=" + Push.configured + " 토큰=" + Push.token(this).length + " 알림허용=" + notifyGranted() + " 주소일치=" + (currentHost() == Site.host(this)), Toast.LENGTH_LONG).show() }, 4000)
         Foreground.visible = true
         web.onResume()
         // 푸시 토큰이 바뀌었을 수 있다 — 웹이 다시 등록하도록
@@ -204,7 +205,14 @@ class MessengerActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    fun currentHost(): String? = try { Uri.parse(web.url).host } catch (_: Exception) { null }
+    // JS 브리지는 별도 스레드에서 불리는데 web.url 은 메인 스레드에서만 읽힌다 → 주소는 메인에서 미리 적어 둔다
+    @Volatile private var hostCache: String? = null
+    fun currentHost(): String? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            hostCache = try { Uri.parse(web.url).host } catch (_: Exception) { hostCache }
+        }
+        return hostCache
+    }
     fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
     fun tokenChanged() = js("window.dispatchEvent(new Event('zbd:app-push-token'))")
     fun reloadPage() { web.loadUrl(Site.base(this) ?: return) }
