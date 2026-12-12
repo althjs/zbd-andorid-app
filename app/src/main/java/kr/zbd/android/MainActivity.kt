@@ -106,19 +106,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Android 15 이상에서 엣지-투-엣지 레이아웃 적용
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            try {
-                enableEdgeToEdge()
-            } catch (e: Exception) {
-                // 실패 시 기존 방식으로 대체
-                Log.w("MainActivity", "enableEdgeToEdge failed, using fallback", e)
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-            }
-        } else {
-            // Android 15 미만에서는 기존 방식 사용
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        }
+        // 엣지-투-엣지 — 모든 안드로이드 판에서 같은 방식(인셋은 아래 리스너가 처리)
+        enableEdgeToEdge()
 
         // ViewBinding 초기화 및 레이아웃 설정
         binding = ActivityMainBinding.inflate(layoutInflater)

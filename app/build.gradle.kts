@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.jetbrains.kotlin.android)
 }
 
 val fb = Properties().apply {
@@ -19,8 +18,8 @@ android {
         applicationId = "kr.zbd.android"
         minSdk = 24
         targetSdk = 36
-        versionCode = 59
-        versionName = "1.3.24"
+        versionCode = 60
+        versionName = "1.3.25"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
@@ -28,7 +27,7 @@ android {
         vectorDrawables.useSupportLibrary = true
         
         // 리소스 구성 최적화
-        resourceConfigurations += setOf("ko", "en")
+        androidResources { localeFilters += setOf("ko", "en") }
         buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${fbv("FIREBASE_PROJECT_ID")}\"")
         buildConfigField("String", "FIREBASE_APP_ID", "\"${fbv("FIREBASE_APP_ID")}\"")
         buildConfigField("String", "FIREBASE_API_KEY", "\"${fbv("FIREBASE_API_KEY")}\"")
@@ -78,11 +77,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-    }
-    kotlinOptions {
-        jvmTarget = "1.8"
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
         viewBinding = true
@@ -96,7 +92,7 @@ dependencies {
     implementation(libs.androidx.activity.ktx)
     implementation(libs.material)
     implementation(libs.androidx.constraintlayout)
-    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.github.bumptech.glide:glide:4.16.0")
     implementation("com.github.chrisbanes:PhotoView:2.3.0")

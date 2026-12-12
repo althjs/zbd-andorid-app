@@ -1,5 +1,6 @@
 package kr.zbd.android
 
+import androidx.activity.enableEdgeToEdge
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
@@ -93,7 +94,7 @@ class MessengerActivity : AppCompatActivity() {
         }
         setContentView(root)
         // 안드로이드 15+ 는 화면이 상태 표시줄 밑까지 그려진다 — 웹이 시스템 막대·키보드와 겹치지 않게 안쪽 여백
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         window.decorView.setBackgroundColor(0xFFFFFFFF.toInt())
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, w ->

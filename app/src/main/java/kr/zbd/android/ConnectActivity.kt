@@ -1,5 +1,6 @@
 package kr.zbd.android
 
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -28,6 +29,7 @@ class ConnectActivity : AppCompatActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        enableEdgeToEdge()
         buildUi()
         route(intent)
     }
@@ -139,5 +141,16 @@ class ConnectActivity : AppCompatActivity() {
         }
         root.addView(msg)
         setContentView(root)
+        // 상태 표시줄·내비게이션 막대·키보드와 겹치지 않게 처음 여백에 인셋을 더한다
+        val l0 = root.paddingLeft; val t0 = root.paddingTop; val r0 = root.paddingRight; val b0 = root.paddingBottom
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, w ->
+            val i = w.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                    androidx.core.view.WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(l0 + i.left, t0 + i.top, r0 + i.right, b0 + i.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
     }
 }

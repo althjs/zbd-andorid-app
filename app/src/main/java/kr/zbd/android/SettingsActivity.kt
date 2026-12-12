@@ -1,5 +1,6 @@
 package kr.zbd.android
 
+import androidx.activity.enableEdgeToEdge
 import android.content.Intent
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
@@ -31,7 +32,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         window.decorView.setBackgroundColor(0xFFF6F8F8.toInt())
         if (Site.host(this) == null) { startActivity(Intent(this, ConnectActivity::class.java)); finish(); return }
