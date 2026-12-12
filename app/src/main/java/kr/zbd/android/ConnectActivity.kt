@@ -17,7 +17,7 @@ import com.android.installreferrer.api.InstallReferrerStateListener
 
 /**
  * 업체 연결 — 설치 뒤 업체 정보를 받는 방법 세 가지:
- *  ① 딥링크 zbdchat://connect?host=업체주소 · https://zbd.kr/app/c?host=업체주소
+ *  ① 딥링크 zbdchat://connect?host=업체주소[&app=chat] · https://zbd.kr/app/c?host=업체주소
  *  ② 플레이스토어 설치 레퍼러(…&referrer=host%3D업체주소)
  *  ③ 직접 입력
  * 이미 연결돼 있으면 바로 메신저로 간다(딥링크가 오면 그 업체로 바꾼다).
@@ -43,7 +43,7 @@ class ConnectActivity : AppCompatActivity() {
     private fun route(i: Intent) {
         val given = i.data?.getQueryParameter("host")
         if (given != null) {
-            connect(given)
+            connect(given, i.data?.getQueryParameter("app"))
             return
         }
         if (Site.host(this) != null) {
@@ -59,7 +59,8 @@ class ConnectActivity : AppCompatActivity() {
                         if (code == InstallReferrerClient.InstallReferrerResponse.OK) {
                             val ref = cl.installReferrer.installReferrer ?: ""
                             val host = android.net.Uri.parse("x://r?$ref").getQueryParameter("host")
-                            if (!host.isNullOrBlank()) runOnUiThread { connect(host) }
+                            val app = android.net.Uri.parse("x://r?$ref").getQueryParameter("app")
+                            if (!host.isNullOrBlank()) runOnUiThread { connect(host, app) }
                         }
                     } catch (_: Exception) {
                     }
@@ -71,7 +72,8 @@ class ConnectActivity : AppCompatActivity() {
         }
     }
 
-    private fun connect(raw: String) {
+    /** app = 아이콘을 눌렀을 때 먼저 열 앱(chat·mail·office·photo·talk). 링크가 안 주면 chat(관리자 메신저) */
+    private fun connect(raw: String, app: String? = null) {
         val host = Site.normalize(raw)
         if (host == null) {
             msg.text = "업체 주소 모양이 맞지 않아요"
@@ -87,6 +89,7 @@ class ConnectActivity : AppCompatActivity() {
                 btn.isEnabled = true
                 if (ok) {
                     Site.save(this, host)
+                    Site.setDefaultApp(this, app?.takeIf { it in Site.apps } ?: "chat")
                     openMain()
                 } else {
                     msg.setTextColor(Color.parseColor("#FFB4AB"))
