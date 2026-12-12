@@ -177,10 +177,11 @@ window.SpeechRecognition=window.webkitSpeechRecognition=SR;
 
 /** 즈비드 사이트(zbd.kr) 화면용 — 앱 푸시 등록만(사이트 주소의 화면에서만 값이 나온다) */
 class UserAppBridge(private val a: MainActivity) {
-    private fun trusted(): Boolean = try {
-        val h = android.net.Uri.parse(a.webView.url).host
-        h == "zbd.kr" || h?.endsWith(".zbd.kr") == true
-    } catch (_: Exception) { false }
+    // ⚠ webView.url 은 UI 스레드에서만 읽힌다 — 여기(JavaBridge 스레드)서 읽으면 예외 → 늘 거절이라 연락처 초대·앱 푸시가 조용히 안 됐다(1.3.25 까지)
+    private fun trusted(): Boolean {
+        val h = a.pageHost
+        return h == "zbd.kr" || h?.endsWith(".zbd.kr") == true
+    }
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME

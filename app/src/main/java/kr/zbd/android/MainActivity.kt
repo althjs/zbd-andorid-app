@@ -60,6 +60,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     // 웹페이지를 표시하는 WebView
     lateinit var webView: WebView
+
+    /** 지금 화면 주소의 호스트 — 웹 화면이 부르는 앱 기능(JavaBridge 스레드)은 webView.url 을 읽으면 예외가 나서 여기서 읽는다 */
+    @Volatile var pageHost: String? = null
+        private set
+    fun noteHost(url: String?) { pageHost = try { Uri.parse(url ?: "").host } catch (_: Exception) { pageHost } }
     private var homeShown = false
     private var clearHistoryPending = false
     private var homeRecordPending = false
@@ -376,6 +381,7 @@ class MainActivity : AppCompatActivity() {
             
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                noteHost(url)
                 swipeRefreshLayout.isRefreshing = true
                 isWebViewReady = false
                 showOnlineUI() // Hide offline screen when a new page starts loading
@@ -384,6 +390,7 @@ class MainActivity : AppCompatActivity() {
             // /life → /life/today 처럼 사이트가 스스로 주소를 바꿔 끼우면(replaceState, 로그인 여부 확인 뒤 이동) onPageFinished 는 오지 않고 이 함수만 온다
             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
+                noteHost(url)
                 if (homeRecordPending) {
                     if (view?.canGoBack() == true) homeRecordPending = false
                     else homePath = try { android.net.Uri.parse(url ?: "").path?.trimEnd('/') } catch (_: Exception) { null }
