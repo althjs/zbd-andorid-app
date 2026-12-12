@@ -357,9 +357,8 @@ class MainActivity : AppCompatActivity() {
                     return false // Let the WebView handle it
                 }
 
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                    startActivity(this)
-                }
+                if (ExtLink.isAppLink(Uri.parse(url))) { ExtLink.open(this@MainActivity, Uri.parse(url)); return true }
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
                 return true
             }
 
@@ -381,9 +380,8 @@ class MainActivity : AppCompatActivity() {
                     return false // Let the WebView handle it
                 }
 
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                    startActivity(this)
-                }
+                if (ExtLink.isAppLink(Uri.parse(url))) { ExtLink.open(this@MainActivity, Uri.parse(url)); return true }
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
                 return true
             }
             

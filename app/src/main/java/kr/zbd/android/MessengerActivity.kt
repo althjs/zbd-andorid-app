@@ -141,6 +141,7 @@ class MessengerActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 val u = r.url
                 if (u.scheme == "blob" || u.scheme == "data" || u.scheme == "about") return false
+                if (ExtLink.isAppLink(u)) { ExtLink.open(this@MessengerActivity, u); return true } // intent:…·앱주소://… — 그 앱으로
                 val other = Site.appOf(this@MessengerActivity, u.host)
                 if (other == appKey) return false
                 if (other != null) { openApp(this@MessengerActivity, other, u.toString()); return true } // 다른 업체 앱 주소 — 그 앱으로

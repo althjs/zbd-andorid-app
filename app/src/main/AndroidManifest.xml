@@ -16,6 +16,8 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <!-- 웹 화면의 앱 열기 링크(intent:#Intent;package=…;end) — 설치된 앱의 첫 화면 찾기 -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
     
     <!-- 하드웨어 기능 선언 (필수 아님) -->
