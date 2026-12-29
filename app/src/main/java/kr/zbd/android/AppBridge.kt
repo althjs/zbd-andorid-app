@@ -62,6 +62,8 @@ class AppBridge(private val a: MessengerActivity) {
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    /** 웹 화면이 만든 파일 저장(스토어 앱의 「그림 저장」 등) */
+    @JavascriptInterface fun saveData(dataUrl: String, name: String) = DataSave.save(a, dataUrl, name)
 
     // ── 푸시 ──
     @JavascriptInterface fun pushToken(): String = if (trusted()) Push.tokenWait(a) else ""
@@ -185,6 +187,8 @@ class UserAppBridge(private val a: MainActivity) {
 
     @JavascriptInterface fun isApp(): Boolean = true
     @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    /** 웹 화면이 만든 파일 저장(스토어 앱의 「그림 저장」 등) */
+    @JavascriptInterface fun saveData(dataUrl: String, name: String) = DataSave.save(a, dataUrl, name)
     // ── 연락처로 초대(친구 초대 문자) ──
     @JavascriptInterface fun inviteContact(text: String) { if (trusted()) a.runOnUiThread { a.startInvite(text) } }
     /** 초대 링크로 설치했을 때 받은 코드(없으면 빈 값) */

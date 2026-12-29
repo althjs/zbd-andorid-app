@@ -18,8 +18,8 @@ android {
         applicationId = "kr.zbd.android"
         minSdk = 24
         targetSdk = 36
-        versionCode = 62
-        versionName = "1.3.27"
+        versionCode = 63
+        versionName = "1.3.28"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
@@ -96,6 +96,7 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.github.bumptech.glide:glide:4.16.0")
     implementation("com.github.chrisbanes:PhotoView:2.3.0")
+    implementation("androidx.webkit:webkit:1.14.0") // 화면이 뜨기 전에 넣는 스크립트(내려받기 잡기)
     implementation("androidx.browser:browser:1.7.0") // Chrome Custom Tabs
     implementation("com.google.firebase:firebase-messaging:24.0.3") // 앱 푸시(FCM)
     implementation("com.android.installreferrer:installreferrer:2.2")

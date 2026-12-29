@@ -3,7 +3,6 @@ package kr.zbd.android
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,8 +18,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
 import android.view.View
-import android.webkit.DownloadListener
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -240,27 +237,8 @@ class MainActivity : AppCompatActivity() {
         // 하드웨어 가속 활성화
         webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null)
         
-        // 다운로드 리스너 추가
-        webView.setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
-            Log.d("DownloadListener", "onDownloadStart triggered for URL: $url")
-            if (url.startsWith("blob:")) {
-                Log.d("DownloadListener", "Blob URL detected and ignored.")
-                return@setDownloadListener
-            }
-            val request = DownloadManager.Request(Uri.parse(url))
-            request.setMimeType(mimetype)
-
-            val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-            request.allowScanningByMediaScanner()
-            request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE)
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-
-            val downloadManager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            downloadManager.enqueue(request)
-
-            Toast.makeText(this, "다운로드를 시작합니다: $fileName", Toast.LENGTH_SHORT).show()
-        }
+        // 내려받기 — http·data:·blob: 모두 DataSave 한 곳에서
+        DataSave.attach(this, webView)
 
         // Set WebChromeClient for file upload
         webView.webChromeClient = object : WebChromeClient() {

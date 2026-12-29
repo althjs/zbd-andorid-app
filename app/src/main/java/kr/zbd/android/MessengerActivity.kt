@@ -3,7 +3,6 @@ package kr.zbd.android
 import androidx.activity.enableEdgeToEdge
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,11 +10,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -124,20 +121,7 @@ class MessengerActivity : AppCompatActivity() {
             setAcceptThirdPartyCookies(web, false)
         }
         web.addJavascriptInterface(bridge, "ZbdApp")
-        web.setDownloadListener { url, ua, cd, mime, _ ->
-            try {
-                val rq = DownloadManager.Request(Uri.parse(url))
-                    .setMimeType(mime)
-                    .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
-                    .addRequestHeader("User-Agent", ua)
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, cd, mime))
-                getSystemService(Context.DOWNLOAD_SERVICE).let { (it as DownloadManager).enqueue(rq) }
-                Toast.makeText(this, "다운로드를 시작합니다", Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            }
-        }
+        DataSave.attach(this, web)
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 val u = r.url
